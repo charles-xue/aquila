@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Optional
 
 from fastapi import WebSocket, WebSocketDisconnect
+
+logger = logging.getLogger("aquila.rooms")
 
 # translate(text, source_lang, target_lang, mode) -> translated text
 TranslateFn = Callable[[str, str, str, str], Awaitable[str]]
@@ -35,12 +38,18 @@ class Room:
     participants: dict[int, Participant] = field(default_factory=dict)
     transcript: list[dict] = field(default_factory=list)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # Everyone who ever joined, so a persisted session keeps the full roster
+    # even after participants disconnect.
+    roster: list[dict] = field(default_factory=list)
 
 
 class RoomManager:
-    def __init__(self, translate: TranslateFn):
+    def __init__(self, translate: TranslateFn, save_session=None):
         self._translate = translate
         self._rooms: dict[str, Room] = {}
+        # Optional callback(room_id, transcript, participants) -> None, wired
+        # by the API layer to persist a room once its last participant leaves.
+        self._save_session = save_session
 
     def _get_room(self, room_id: str) -> Room:
         room = self._rooms.get(room_id)
@@ -59,6 +68,11 @@ class RoomManager:
     async def join(self, room: Room, p: Participant) -> None:
         async with room.lock:
             room.participants[id(p.ws)] = p
+            room.roster.append({
+                "name": p.name,
+                "source_lang": p.source_lang,
+                "target_lang": p.target_lang,
+            })
         await self._send(p, {
             "type": "joined",
             "room": room.room_id,
@@ -78,15 +92,28 @@ class RoomManager:
     def leave(self, room: Room, ws: WebSocket) -> None:
         room.participants.pop(id(ws), None)
 
-    async def broadcast_text(self, room: Room, sender: Participant, text: str) -> None:
-        """Translate + push to every *other* participant in their own target lang."""
+    async def broadcast_text(
+        self, room: Room, sender: Participant, text: str, speaker: str | None = None,
+    ) -> None:
+        """Translate + push to every *other* participant in their own target lang.
+
+        ``speaker`` is an optional explicit attribution (the portable half of
+        diarization). It defaults to the sender's display name, so older
+        clients that never send it are unchanged.
+        """
+        from aquila.domain.speaker import normalize_speaker, speaker_color
+
+        label = normalize_speaker(speaker, fallback=sender.name)
+        label_color = speaker_color(label)
+        entry = {
+            "at": time.time(),
+            "speaker": label,
+            "source_lang": sender.source_lang,
+            "original": text,
+            "interpretations": {},
+        }
         async with room.lock:
-            room.transcript.append({
-                "at": time.time(),
-                "speaker": sender.name,
-                "source_lang": sender.source_lang,
-                "original": text,
-            })
+            room.transcript.append(entry)
             targets = [q for k, q in room.participants.items() if k != id(sender.ws)]
 
         async def deliver(receiver: Participant):
@@ -96,9 +123,14 @@ class RoomManager:
                 )
             except Exception as exc:
                 translated = f"[翻译失败] {exc}"
+            # Keep per-target translations in the transcript so SRT export and
+            # session replay are truly bilingual, not source-only.
+            entry["interpretations"][receiver.target_lang] = translated
             await self._send(receiver, {
                 "type": "interpretation",
                 "from": sender.name,
+                "speaker": label,
+                "speaker_color": label_color,
                 "source_lang": sender.source_lang,
                 "target_lang": receiver.target_lang,
                 "original": text,
@@ -110,6 +142,24 @@ class RoomManager:
     async def save_transcript(self, room: Room) -> dict:
         """Return the full bilingual session record (persisted by the caller)."""
         return {"room": room.room_id, "transcript": list(room.transcript)}
+
+    async def close_room(self, room: Room) -> None:
+        """Persist + drop an empty room so its transcript survives restarts."""
+        if room.participants or not room.transcript:
+            return
+        participants = list(room.roster)
+        if self._save_session is not None:
+            try:
+                self._save_session(room.room_id, list(room.transcript), participants)
+            except Exception as exc:  # persistence must never break a socket teardown
+                logger.warning("failed to persist room %s: %s", room.room_id, exc)
+        self._rooms.pop(room.room_id, None)
+
+    def snapshot_participants(self, room: Room) -> list[dict]:
+        return [
+            {"name": p.name, "source_lang": p.source_lang, "target_lang": p.target_lang}
+            for p in room.participants.values()
+        ]
 
 
 async def conference_socket(websocket: WebSocket, manager: RoomManager) -> None:
@@ -149,7 +199,9 @@ async def conference_socket(websocket: WebSocket, manager: RoomManager) -> None:
                     me.source_lang = str(data["source_lang"])
                 if data.get("mode"):
                     me.mode = str(data["mode"])
-                await manager.broadcast_text(room, me, text)
+                # Optional explicit speaker label; defaults to the join name.
+                speaker = data.get("speaker")
+                await manager.broadcast_text(room, me, text, speaker=speaker)
             elif kind == "ping":
                 await manager._send(me, {"type": "pong"})
             elif kind == "config":
@@ -173,3 +225,4 @@ async def conference_socket(websocket: WebSocket, manager: RoomManager) -> None:
         if room is not None and me is not None:
             manager.leave(room, me.ws)
             await manager._broadcast_presence(room)
+            await manager.close_room(room)

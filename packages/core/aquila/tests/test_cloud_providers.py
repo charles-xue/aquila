@@ -2,11 +2,15 @@
 import asyncio
 import hashlib
 import os
+import sys
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
-from aquila.infrastructure.translators import cloud_providers as cp
-from aquila.infrastructure.translators.cloud import CloudTranslator
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from aquila.infrastructure.translators import cloud_providers as cp  # noqa: E402
+from aquila.infrastructure.translators.cloud import CloudTranslator  # noqa: E402
 
 
 class FakeResponse:

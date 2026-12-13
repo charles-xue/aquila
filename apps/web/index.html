@@ -2,469 +2,444 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-    <meta content="width=device-width, initial-scale=1.0" name="viewport">
-    <title>实时翻译耳机 Demo</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Aquila · 实时同传</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg: #09090b;
+    --surface-1: #0f1012;
+    --surface-2: #141517;
+    --surface-3: #1a1b1e;
+    --surface-4: #212226;
+    --line: #26282d;
+    --line-strong: #35373e;
+    --ink: #f2f3f5;
+    --ink-2: #c9cdd4;
+    --ink-3: #8b9099;
+    --ink-4: #5c616b;
+    --accent: #7c8cff;
+    --accent-hover: #8f9cff;
+    --accent-soft: rgba(124, 140, 255, 0.12);
+    --success: #45b58a;
+    --danger: #e26666;
+    --radius: 6px;
+    --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+    --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--accent-soft); color: var(--ink); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface-4); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--line-strong); }
+input, select, button { font-family: inherit; font-size: inherit; color: inherit; }
+input:focus, select:focus, button:focus { outline: none; }
+button { cursor: pointer; }
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
+.app-shell {
+    max-width: 1180px;
+    min-height: 100vh;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+}
+.topbar {
+    height: 56px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; border-bottom: 1px solid var(--line);
+    background: rgba(9, 9, 11, 0.85);
+    backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark { width: 20px; height: 20px; flex-shrink: 0; }
+.brand-name { font-size: 13px; font-weight: 600; letter-spacing: 0.16em; }
+.brand-sub {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em;
+    color: var(--ink-4); padding-left: 12px; border-left: 1px solid var(--line-strong);
+}
+.topbar-right { display: flex; align-items: center; gap: 20px; }
+.status { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-3); }
+.status::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--ink-4); flex-shrink: 0;
+}
+.status.success::before { background: var(--success); }
+.status.error::before { background: var(--danger); }
+.status.success { color: var(--ink-2); }
+.status.error { color: var(--danger); }
+.latency {
+    display: flex; align-items: baseline; gap: 6px;
+    font-family: var(--mono); font-size: 11px; color: var(--ink-3);
+}
+.latency-label { font-size: 9px; letter-spacing: 0.1em; color: var(--ink-4); }
+.latency span#latencyDisplay { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-            overflow: hidden;
-        }
+.toolbar {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px;
+    padding: 16px 20px; border-bottom: 1px solid var(--line); background: var(--surface-1);
+}
+.control-group { display: flex; flex-direction: column; gap: 6px; }
+.caption {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-4); white-space: nowrap;
+}
+select, .field-input {
+    height: 32px; padding: 0 30px 0 10px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: var(--radius); color: var(--ink-2); font-size: 13px;
+    transition: border-color 120ms ease, background 120ms ease;
+}
+select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 4l3 3 3-3' fill='none' stroke='%238b9099' stroke-width='1.2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; cursor: pointer;
+}
+select:hover, .field-input:hover { border-color: var(--line-strong); }
+select:focus, .field-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.field-input { padding-right: 10px; width: 100%; }
+.icon-btn {
+    width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius);
+    color: var(--ink-3); transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+.icon-btn:hover { color: var(--ink); border-color: var(--line-strong); background: var(--surface-3); }
+.icon-btn:active { transform: scale(0.96); }
+.divider-v { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
+.mode-toggle {
+    display: inline-flex; padding: 2px; background: var(--surface-2);
+    border: 1px solid var(--line); border-radius: var(--radius);
+}
+.mode-toggle button {
+    height: 26px; padding: 0 12px; border: none; border-radius: 4px;
+    background: transparent; color: var(--ink-3); font-size: 12px;
+    transition: color 120ms ease, background 120ms ease;
+}
+.mode-toggle button:hover { color: var(--ink-2); }
+.mode-toggle button.active { background: var(--surface-4); color: var(--ink); }
+.rate-group { min-width: 132px; }
+.rate-group .caption { display: flex; justify-content: space-between; gap: 8px; }
+.rate-group .caption span { color: var(--ink-2); }
+input[type="range"] { width: 100%; height: 18px; background: transparent; accent-color: var(--accent); cursor: pointer; }
+.context-group { flex: 1 1 220px; min-width: 200px; }
+.cred-fields { display: flex; flex-direction: column; gap: 6px; }
+#ttsCredentials { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
+#ttsCredentials .cred-fields { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+#ttsCredentials input { flex: 1 1 140px; min-width: 120px; }
 
-        .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 30px;
-            text-align: center;
-        }
+.tabs {
+    display: flex; align-items: center; gap: 2px; padding: 0 20px;
+    border-bottom: 1px solid var(--line); background: var(--surface-1);
+    flex-shrink: 0; overflow-x: auto;
+}
+.tabs button {
+    position: relative; padding: 12px 14px; border: none; background: transparent;
+    font-size: 13px; color: var(--ink-3); white-space: nowrap; transition: color 120ms ease;
+}
+.tabs button:hover { color: var(--ink-2); }
+.tabs button.active { color: var(--ink); }
+.tabs button.active::after {
+    content: ""; position: absolute; left: 14px; right: 14px; bottom: -1px;
+    height: 2px; background: var(--accent); border-radius: 2px 2px 0 0;
+}
 
-        .header h1 {
-            font-size: 28px;
-            margin-bottom: 10px;
-        }
+.workspace { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.panel { display: none; flex: 1; flex-direction: column; min-height: 0; }
+.panel.active { display: flex; }
+.panel > h3 {
+    font-size: 12px; font-weight: 500; color: var(--ink-3);
+    padding: 16px 20px 0; letter-spacing: 0.01em;
+}
+.chat-area { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.messages {
+    flex: 1; min-height: 360px; max-height: 62vh; overflow-y: auto;
+    padding: 20px; display: flex; flex-direction: column; gap: 12px;
+}
+.message {
+    max-width: 84%; padding: 11px 14px; background: var(--surface-1);
+    border: 1px solid var(--line); border-radius: var(--radius); animation: fadeIn 160ms ease;
+}
+.message.original { align-self: flex-start; }
+.message.translated {
+    align-self: flex-end; background: var(--surface-2);
+    border-color: var(--line-strong); border-left: 2px solid var(--accent);
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.message .label {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-4); margin-bottom: 6px;
+}
+.message .label .lang {
+    color: var(--ink-3); padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px;
+}
+.message .text { font-size: 14px; line-height: 1.6; color: var(--ink-2); word-break: break-word; }
+.message.translated .text { color: var(--ink); }
+.input-area {
+    display: flex; gap: 8px; align-items: center;
+    padding: 14px 20px; border-top: 1px solid var(--line); background: var(--surface-1);
+}
+.input-area .field-input { flex: 1; height: 38px; }
+.btn {
+    height: 38px; padding: 0 18px; border-radius: var(--radius);
+    border: 1px solid var(--line); background: var(--surface-3); color: var(--ink-2);
+    font-size: 13px; font-weight: 500;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.btn:hover { background: var(--surface-4); color: var(--ink); }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #0b0b12; font-weight: 600; }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #0b0b12; }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-record { width: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.btn-record svg { width: 15px; height: 15px; }
+.btn-record.recording {
+    background: rgba(226, 102, 102, 0.12);
+    border-color: rgba(226, 102, 102, 0.5); color: var(--danger);
+}
+.btn-record.recording svg { fill: currentColor; }
+.btn-record.unavailable { opacity: .45; cursor: not-allowed; }
 
-        .header p {
-            opacity: 0.9;
-            font-size: 14px;
-        }
-
-        .controls {
-            padding: 20px;
-            background: #f8f9fa;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 15px;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .control-group {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .control-group label {
-            font-size: 14px;
-            color: #666;
-            font-weight: 500;
-        }
-
-        select {
-            padding: 8px 12px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            font-size: 14px;
-            cursor: pointer;
-            background: white;
-        }
-
-        select:focus {
-            outline: none;
-            border-color: #667eea;
-        }
-
-        .mode-toggle {
-            display: flex;
-            background: #e9ecef;
-            border-radius: 8px;
-            padding: 4px;
-        }
-
-        .mode-toggle button {
-            padding: 8px 16px;
-            border: none;
-            background: transparent;
-            cursor: pointer;
-            border-radius: 6px;
-            font-size: 14px;
-            transition: all 0.3s;
-        }
-
-        .mode-toggle button.active {
-            background: white;
-            color: #667eea;
-            font-weight: 600;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-        }
-
-        .chat-area {
-            display: flex;
-            flex-direction: column;
-            height: 400px;
-        }
-
-        .messages {
-            flex: 1;
-            overflow-y: auto;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-
-        .message {
-            max-width: 80%;
-            padding: 12px 16px;
-            border-radius: 16px;
-            font-size: 15px;
-            line-height: 1.5;
-            animation: fadeIn 0.3s ease;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .message.original {
-            align-self: flex-start;
-            background: #f1f3f4;
-            color: #333;
-            border-bottom-left-radius: 4px;
-        }
-
-        .message.translated {
-            align-self: flex-end;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-bottom-right-radius: 4px;
-        }
-
-        .message .label {
-            font-size: 11px;
-            opacity: 0.7;
-            margin-bottom: 4px;
-        }
-
-        .message .text {
-            word-break: break-word;
-        }
-
-        .input-area {
-            padding: 20px;
-            background: #f8f9fa;
-            border-top: 1px solid #e9ecef;
-            display: flex;
-            gap: 10px;
-        }
-
-        .input-area input {
-            flex: 1;
-            padding: 12px 16px;
-            border: 1px solid #ddd;
-            border-radius: 24px;
-            font-size: 15px;
-            outline: none;
-        }
-
-        .input-area input:focus {
-            border-color: #667eea;
-        }
-
-        .btn {
-            padding: 12px 24px;
-            border: none;
-            border-radius: 24px;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-        }
-
-        .btn-primary:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .btn-record {
-            width: 60px;
-            height: 60px;
-            border-radius: 50%;
-            padding: 0;
-            justify-content: center;
-        }
-
-        .btn-record.recording {
-            background: #ff4757;
-            animation: pulse 1.5s infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.4); }
-            50% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(255, 71, 87, 0); }
-        }
-
-        .status {
-            padding: 10px 20px;
-            background: #fff3cd;
-            color: #856404;
-            font-size: 13px;
-            text-align: center;
-        }
-
-        .status.error {
-            background: #f8d7da;
-            color: #721c24;
-        }
-
-        .status.success {
-            background: #d4edda;
-            color: #155724;
-        }
-
-        .latency {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            background: white;
-            padding: 12px 16px;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-            font-size: 13px;
-            color: #666;
-        }
-
-        .latency span {
-            font-weight: 600;
-            color: #667eea;
-        }
-
-        /* Tabs & feature panels */
-        .tabs {
-            display: flex;
-            background: #eef0f5;
-        }
-        .tabs button {
-            flex: 1;
-            padding: 14px 8px;
-            border: none;
-            background: transparent;
-            cursor: pointer;
-            font-size: 14px;
-            color: #666;
-            border-bottom: 3px solid transparent;
-        }
-        .tabs button.active {
-            color: #667eea;
-            border-bottom-color: #667eea;
-            background: white;
-            font-weight: 600;
-        }
-        .panel { display: none; padding: 20px; }
-        .panel.active { display: block; }
-        .panel h3 { font-size: 15px; margin-bottom: 12px; color: #444; }
-        .field-row {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-bottom: 12px;
-            align-items: center;
-        }
-        .field-row input {
-            padding: 9px 12px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            font-size: 14px;
-        }
-        .field-row input.grow { flex: 1; min-width: 120px; }
-        .mini-btn {
-            padding: 9px 16px;
-            border: none;
-            border-radius: 8px;
-            background: #667eea;
-            color: white;
-            cursor: pointer;
-            font-size: 14px;
-        }
-        .mini-btn.ghost { background: #e9ecef; color: #555; }
-        .mini-btn.danger { background: #ff4757; }
-        .list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
-        .list-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 12px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            font-size: 13px;
-        }
-        .list-item .del {
-            border: none; background: none; color: #ff4757; cursor: pointer; font-size: 16px;
-        }
-        .list-item .muted { color: #888; font-size: 12px; }
-        .room-line { padding: 8px 12px; margin-bottom: 6px; border-radius: 8px; background: #f1f3f4; font-size: 14px; }
-        .room-line b { color: #667eea; }
-        .empty { color: #999; font-size: 13px; text-align: center; padding: 20px; }
-
-        /* Responsive */
-        @media (max-width: 600px) {
-            .controls {
-                flex-direction: column;
-            }
-            
-            .chat-area {
-                height: 300px;
-            }
-        }
-    </style>
+.field-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 14px 20px 0; }
+.field-row label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); }
+.field-row select { height: 32px; }
+.field-row .grow { flex: 1; min-width: 140px; }
+.mini-btn {
+    height: 32px; padding: 0 14px; border-radius: var(--radius);
+    border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent);
+    font-size: 12px; font-weight: 500; transition: background 120ms ease;
+}
+.mini-btn:hover { background: rgba(124, 140, 255, 0.2); }
+.mini-btn.ghost { border-color: var(--line); background: var(--surface-2); color: var(--ink-3); }
+.mini-btn.ghost:hover { background: var(--surface-3); color: var(--ink-2); }
+.mini-btn.danger { border-color: rgba(226, 102, 102, 0.4); background: rgba(226, 102, 102, 0.08); color: var(--danger); }
+.mini-btn.danger:hover { background: rgba(226, 102, 102, 0.16); }
+.list {
+    display: flex; flex-direction: column; margin: 14px 20px 20px;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    overflow-y: auto; max-height: 46vh;
+}
+.list-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 10px 12px; font-size: 13px; color: var(--ink-2); border-bottom: 1px solid var(--line);
+}
+.list-item:last-child { border-bottom: none; }
+.list-item:hover { background: var(--surface-1); }
+.list-item .del { border: none; background: none; color: var(--ink-4); cursor: pointer; font-size: 16px; line-height: 1; }
+.list-item .del:hover { color: var(--danger); }
+.list-item .muted { color: var(--ink-4); font-family: var(--mono); font-size: 10px; }
+.muted { color: var(--ink-4); font-size: 12px; }
+.room-line { padding: 10px 12px; font-size: 13px; color: var(--ink-3); border-bottom: 1px solid var(--line); }
+.room-line:last-child { border-bottom: none; }
+.room-line b { color: var(--ink); font-weight: 500; }
+.empty { color: var(--ink-4); font-size: 12px; text-align: center; padding: 32px 20px; font-family: var(--mono); }
+#confLines { height: 260px; flex: none; }
+#confMembers { margin: 14px 20px 0; border: 1px solid var(--line); border-radius: var(--radius); }
+#abResult .message { max-width: 100%; align-self: stretch; }
+#abResult .label { color: var(--ink-2); }
+#abResult .room-line { font-family: var(--mono); font-size: 10px; color: var(--ink-4); }
+@media (max-width: 720px) {
+    .app-shell { border-left: none; border-right: none; }
+    .brand-sub, .latency-label { display: none; }
+    .toolbar { gap: 12px; }
+    .divider-v { display: none; }
+    .context-group { flex-basis: 100%; }
+    .message { max-width: 94%; }
+    .tabs { padding: 0 12px; }
+    .tabs button { padding: 12px 10px; }
+}
+</style>
+<!-- ===== VISUAL-POLISH-START 视觉精修层，删除本 <style> 块即回滚 ===== -->
+<style>
+/* Aquila 视觉精修：复用现有 CSS 变量，只叠加层次与微光，不改设计系统 */
+body {
+  background-image:
+    radial-gradient(1000px 520px at 85% -10%, rgba(124, 140, 255, 0.08), transparent 60%),
+    radial-gradient(820px 460px at 5% 108%, rgba(69, 181, 138, 0.05), transparent 58%);
+  background-attachment: fixed;
+}
+.topbar { box-shadow: 0 1px 0 rgba(124, 140, 255, 0.1), 0 10px 28px -24px rgba(0, 0, 0, 0.9); }
+.panel > h3 { position: relative; text-shadow: 0 1px 12px rgba(124, 140, 255, 0.12); }
+.panel.active > h3::before {
+  content: ''; position: absolute; left: -10px; top: 50%; transform: translateY(-50%);
+  width: 2px; height: 14px; border-radius: 2px; background: var(--accent);
+  box-shadow: 0 0 10px rgba(124, 140, 255, 0.8);
+}
+.message.original { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 4px 14px -10px rgba(0, 0, 0, 0.7); }
+.message.translated { box-shadow: 0 4px 18px -10px rgba(124, 140, 255, 0.35), inset 0 1px 0 rgba(124, 140, 255, 0.08); }
+.message .label .lang { box-shadow: inset 0 -1px 0 rgba(124, 140, 255, 0.25); }
+.message.translated .text { text-shadow: 0 0 18px rgba(124, 140, 255, 0.1); }
+.input-area:focus-within {
+  box-shadow: 0 0 0 1px rgba(124, 140, 255, 0.35), 0 0 24px -12px rgba(124, 140, 255, 0.5);
+  transition: box-shadow 0.2s ease;
+}
+.mode-toggle button.active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 14px -8px rgba(124, 140, 255, 0.7); }
+.tabs button.active::after { box-shadow: 0 0 10px rgba(124, 140, 255, 0.8); }
+.status.success::before { box-shadow: 0 0 0 0 rgba(69, 181, 138, 0.5); animation: aquila-status-pulse 2.4s ease-out infinite; }
+@keyframes aquila-status-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(69, 181, 138, 0.5); }
+  70% { box-shadow: 0 0 0 6px rgba(69, 181, 138, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(69, 181, 138, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .status.success::before { animation: none; } }
+</style>
+<!-- ===== VISUAL-POLISH-END ===== -->
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>🎧 实时翻译耳机 Demo</h1>
-            <p>边说边译，低延迟流式翻译体验</p>
+<div class="app-shell">
+
+    <header class="topbar">
+        <div class="brand">
+            <svg class="brand-mark" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M2 10h3.2l2.3-5.2 3 10.4 2.4-6 1.6 2.8H18" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="brand-name">AQUILA</span>
+            <span class="brand-sub">REAL-TIME INTERPRETATION</span>
         </div>
-
-        <div class="status" id="status">准备就绪</div>
-
-        <div class="controls">
-            <div class="control-group">
-                <label>源语言:</label>
-                <select id="sourceLang">
-                    <option value="en">English</option>
-                    <option selected value="zh">中文</option>
-                    <option value="ja">日本語</option>
-                    <option value="ko">한국어</option>
-                </select>
+        <div class="topbar-right">
+            <div class="status" id="status">就绪</div>
+            <div class="latency">
+                <span class="latency-label">LATENCY</span>
+                <span id="latencyDisplay">—</span>
+                <span class="latency-label">MS</span>
             </div>
+        </div>
+    </header>
 
-            <div class="control-group">
-                <label>目标语言:</label>
-                <select id="targetLang">
-                    <option selected value="zh">中文</option>
-                    <option value="en">English</option>
-                    <option value="ja">日本語</option>
-                    <option value="ko">한국어</option>
-                    <option value="fr">Français</option>
-                </select>
-            </div>
-
+    <div class="toolbar">
+        <div class="control-group">
+            <label class="caption" for="sourceLang">From · 源语言</label>
+            <select id="sourceLang">
+                <option value="en">English</option>
+                <option selected value="zh">中文</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+            </select>
+        </div>
+        <button class="icon-btn" onclick="swapLangs()" title="交换语言" aria-label="交换语言">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M2 4.5h9M9 2.5l2 2-2 2M12 9.5H3M5 7.5l-2 2 2 2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </button>
+        <div class="control-group">
+            <label class="caption" for="targetLang">To · 目标语言</label>
+            <select id="targetLang">
+                <option selected value="zh">中文</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+                <option value="fr">Français</option>
+            </select>
+        </div>
+        <div class="divider-v"></div>
+        <div class="control-group">
+            <label class="caption">Engine · 引擎</label>
             <div class="mode-toggle">
-                <button class="active" id="cloudMode">☁️ 云端翻译</button>
-                <button id="offlineMode">📱 离线翻译</button>
-            </div>
-
-            <!-- TTS Provider Selection -->
-            <div class="control-group">
-                <label>🔊 语音:</label>
-                <select id="ttsProvider" onchange="updateVoices()">
-                    <option value="webspeech">浏览器自带</option>
-                    <option selected value="edge">Edge 神经语音（免费·推荐）</option>
-                    <option value="volcengine">火山引擎（豆包）</option>
-                    <option value="aliyun">阿里云百炼 CosyVoice</option>
-                    <option value="baidu">百度 TTS</option>
-                    <option value="azure">Azure TTS</option>
-                </select>
-            </div>
-
-            <!-- Voice Selection -->
-            <div class="control-group">
-                <label>🎤 音色:</label>
-                <select id="voiceSelect">
-                    <option value="default">默认</option>
-                </select>
-            </div>
-
-            <!-- Speech rate (prosody) -->
-            <div class="control-group" id="ttsRateGroup">
-                <label>⚡ 语速: <span id="rateValue">正常</span></label>
-                <input type="range" id="ttsRate" min="-50" max="50" step="10" value="0"
-                       oninput="updateRateLabel()"
-                       style="width:100%; accent-color:var(--accent, #4f9)">
-            </div>
-
-            <!-- Cloud TTS Credentials (shown per provider) -->
-            <div class="control-group" id="ttsCredentials" style="display:none; flex-direction:column; gap:6px">
-                <div class="cred-fields" id="cred-volcengine" style="display:none; flex-direction:column; gap:6px">
-                    <input id="volcApiKey" placeholder="API Key (access token)" type="text">
-                    <input id="volcAppId" placeholder="App ID" type="text">
-                </div>
-                <div class="cred-fields" id="cred-aliyun" style="display:none; flex-direction:column; gap:6px">
-                    <input id="aliyunApiKey" placeholder="DashScope API Key" type="text">
-                </div>
-                <div class="cred-fields" id="cred-baidu" style="display:none; flex-direction:column; gap:6px">
-                    <input id="baiduAppId" placeholder="App ID" type="text">
-                    <input id="baiduApiKey" placeholder="API Key" type="text">
-                    <input id="baiduSecretKey" placeholder="Secret Key" type="text">
-                </div>
-                <div class="cred-fields" id="cred-azure" style="display:none; flex-direction:column; gap:6px">
-                    <input id="azureKey" placeholder="Subscription Key" type="text">
-                    <input id="azureRegion" placeholder="Region (如 eastus)" type="text">
-                </div>
+                <button class="active" id="cloudMode">云端</button>
+                <button id="offlineMode">离线</button>
             </div>
         </div>
-
-        <div class="tabs">
-            <button id="tabTranslate" class="active" onclick="switchTab('translate')">💬 翻译</button>
-            <button id="tabConference" onclick="switchTab('conference')">🎧 同传房间</button>
-            <button id="tabGlossary" onclick="switchTab('glossary')">📖 术语表</button>
-            <button id="tabHistory" onclick="switchTab('history')">🕘 历史</button>
-            <button id="tabAB" onclick="switchTab('ab')">⚖️ 质量对比</button>
+        <div class="divider-v"></div>
+        <div class="control-group">
+            <label class="caption" for="ttsProvider">Voice · 语音</label>
+            <select id="ttsProvider" onchange="updateVoices()">
+                <option value="webspeech">浏览器自带</option>
+                <option selected value="edge">Edge 神经语音</option>
+                <option value="volcengine">火山引擎</option>
+                <option value="aliyun">阿里云百炼</option>
+                <option value="baidu">百度 TTS</option>
+                <option value="azure">Azure TTS</option>
+            </select>
         </div>
+        <div class="control-group">
+            <label class="caption" for="voiceSelect">Timbre · 音色</label>
+            <select id="voiceSelect"><option value="default">默认</option></select>
+        </div>
+        <div class="control-group rate-group" id="ttsRateGroup">
+            <label class="caption" for="ttsRate">Rate · 语速 <span id="rateValue">正常</span></label>
+            <input type="range" id="ttsRate" min="-50" max="50" step="10" value="0" oninput="updateRateLabel()">
+        </div>
+        <div class="control-group context-group">
+            <label class="caption" for="sessionContext">Context · 会话术语（仅本次生效）</label>
+            <input id="sessionContext" class="field-input" type="text"
+                   placeholder="Pixel, 张三=&gt;Zhang San（逗号分隔）"
+                   onchange="sendWSConfig()">
+        </div>
+        <div id="ttsCredentials" style="display:none">
+            <div class="cred-fields" id="cred-volcengine" style="display:none">
+                <input class="field-input" id="volcApiKey" placeholder="API Key (access token)" type="text">
+                <input class="field-input" id="volcAppId" placeholder="App ID" type="text">
+            </div>
+            <div class="cred-fields" id="cred-aliyun" style="display:none">
+                <input class="field-input" id="aliyunApiKey" placeholder="DashScope API Key" type="text">
+            </div>
+            <div class="cred-fields" id="cred-baidu" style="display:none">
+                <input class="field-input" id="baiduAppId" placeholder="App ID" type="text">
+                <input class="field-input" id="baiduApiKey" placeholder="API Key" type="text">
+                <input class="field-input" id="baiduSecretKey" placeholder="Secret Key" type="text">
+            </div>
+            <div class="cred-fields" id="cred-azure" style="display:none">
+                <input class="field-input" id="azureKey" placeholder="Subscription Key" type="text">
+                <input class="field-input" id="azureRegion" placeholder="Region（如 eastus）" type="text">
+            </div>
+        </div>
+    </div>
 
+    <nav class="tabs">
+        <button id="tabTranslate" class="active" onclick="switchTab('translate')">翻译</button>
+        <button id="tabConference" onclick="switchTab('conference')">同传房间</button>
+        <button id="tabGlossary" onclick="switchTab('glossary')">术语表</button>
+        <button id="tabHistory" onclick="switchTab('history')">历史</button>
+        <button id="tabSessions" onclick="switchTab('sessions')">会话记录</button>
+        <button id="tabAB" onclick="switchTab('ab')">质量对比</button>
+        <button id="tabMetrics" onclick="switchTab('metrics')">看板</button>
+        <a href="/stream-lab.html" id="tabStreamLab" style="text-decoration:none">流式实验</a>
+    </nav>
+
+    <main class="workspace">
         <div id="panelTranslate" class="panel active">
-        <div class="chat-area">
-            <div class="messages" id="messages">
-                <div class="message original">
-                    <div class="label">👤 你说</div>
-                    <div class="text">你好，我是翻译Demo</div>
+            <div class="chat-area">
+                <div class="messages" id="messages">
+                    <div class="message original">
+                        <div class="label"><span>Source</span><span class="lang">ZH</span></div>
+                        <div class="text">你好，这是实时同传演示。</div>
+                    </div>
+                    <div class="message translated">
+                        <div class="label"><span>Translation</span><span class="lang">EN</span></div>
+                        <div class="text">Hello, this is a real-time interpreting demo.</div>
+                    </div>
                 </div>
-                <div class="message translated">
-                    <div class="label">🎧 翻译结果</div>
-                    <div class="text">Hello, I'm translation demo</div>
+                <div class="input-area">
+                    <input id="textInput" class="field-input" onkeypress="handleKeyPress(event)" placeholder="输入文字，回车发送…" type="text">
+                    <button class="btn btn-primary" onclick="sendText()">发送</button>
+                    <button class="btn btn-record" id="recordBtn" onclick="toggleRecord()" title="语音输入" aria-label="语音输入">
+                        <svg viewBox="0 0 16 16" fill="none"><path d="M8 10.5a2.5 2.5 0 0 0 2.5-2.5V4a2.5 2.5 0 0 0-5 0v4a2.5 2.5 0 0 0 2.5 2.5ZM4.5 7.5A3.5 3.5 0 0 0 8 11a3.5 3.5 0 0 0 3.5-3.5M8 11v2.5M5.5 13.5h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                    </button>
+                    <button class="btn" onclick="clearMessages()" title="清空对话" aria-label="清空对话">
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 4h9M5 4V2.5h4V4M4 4l.5 7h5L10 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
                 </div>
-            </div>
-
-            <div class="input-area">
-                <input id="textInput" onkeypress="handleKeyPress(event)" placeholder="输入文字翻译..." type="text">
-                <button class="btn btn-primary" onclick="sendText()">
-                    <span>发送</span>
-                </button>
-                <button class="btn btn-primary btn-record" id="recordBtn" onclick="toggleRecord()">
-                    <span>🎤</span>
-                </button>
             </div>
         </div>
-        </div><!-- /panelTranslate -->
 
-        <!-- 同传房间 -->
         <div id="panelConference" class="panel">
-            <h3>双人同传 · 两人加入同一房间，各自听到对方的语言</h3>
+            <h3>双人同传 · 两端加入同一房间，各自听到对方的语言</h3>
             <div class="field-row">
-                <input id="confRoom" class="grow" placeholder="房间号 (如 demo-1)" value="demo-1">
-                <input id="confName" class="grow" placeholder="你的昵称" value="我">
+                <input id="confRoom" class="grow field-input" placeholder="房间号" value="demo-1">
+                <input id="confName" class="grow field-input" placeholder="你的昵称" value="我">
             </div>
             <div class="field-row">
                 <label>我说 <select id="confSource"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
@@ -474,57 +449,81 @@
             </div>
             <div id="confMembers" class="room-line">未加入房间</div>
             <div id="confLines" class="list" style="height:260px"></div>
-            <div class="field-row" style="margin-top:12px">
-                <input id="confInput" class="grow" placeholder="说点什么，对方会听到译文…" onkeypress="if(event.key==='Enter')confSend()">
+            <div class="field-row" style="padding-bottom:20px">
+                <input id="confInput" class="grow field-input" placeholder="说点什么，对方会听到译文…" onkeypress="if(event.key==='Enter')confSend()">
                 <button class="mini-btn" onclick="confSend()">发送</button>
                 <button class="mini-btn ghost" onclick="confExportSrt()">导出字幕</button>
             </div>
         </div>
 
-        <!-- 质量 A/B 对比 -->
         <div id="panelAB" class="panel">
             <h3>翻译质量对比 · 同一句话跑多个服务商，看译文、耗时与术语一致性</h3>
             <div class="field-row">
-                <input id="abText" class="grow" placeholder="输入要对比的句子 (如 模型正在运行)">
+                <input id="abText" class="grow field-input" placeholder="输入要对比的句子（如：模型正在运行）">
                 <select id="abFrom"><option value="zh">中文</option><option value="en">English</option></select>
                 <select id="abTo"><option value="en">English</option><option value="zh">中文</option></select>
                 <button class="mini-btn" onclick="abRun()">开始对比</button>
             </div>
             <div class="field-row">
-                <input id="abTerms" class="grow" placeholder="必须保留的术语，逗号分隔 (如 模型,算子)">
+                <input id="abTerms" class="grow field-input" placeholder="必须保留的术语，逗号分隔（如：模型,算子）">
             </div>
             <div id="abResult" class="list"></div>
         </div>
 
-        <!-- 术语表 -->
         <div id="panelGlossary" class="panel">
             <h3>专业术语一致性 · 翻译时自动替换</h3>
             <div class="field-row">
-                <input id="glossSrc" class="grow" placeholder="原文术语 (如 模型)">
-                <input id="glossDst" class="grow" placeholder="期望译文 (如 Model)">
+                <input id="glossSrc" class="grow field-input" placeholder="原文术语（如：模型）">
+                <input id="glossDst" class="grow field-input" placeholder="期望译文（如：Model）">
                 <select id="glossFrom"><option value="zh">中文</option><option value="en">English</option></select>
                 <select id="glossTo"><option value="en">English</option><option value="zh">中文</option></select>
                 <button class="mini-btn" onclick="glossAdd()">添加</button>
             </div>
+            <div class="field-row">
+                <label class="mini-btn ghost" style="cursor:pointer">
+                    导入 CSV<input id="glossCsvFile" type="file" accept=".csv,text/csv" style="display:none" onchange="glossImport(event)">
+                </label>
+                <button class="mini-btn ghost" onclick="glossExport()">导出 CSV</button>
+                <span class="muted" id="glossImportResult"></span>
+            </div>
             <div id="glossList" class="list"></div>
         </div>
 
-        <!-- 历史 -->
         <div id="panelHistory" class="panel">
-            <h3>翻译历史 · 最近 50 条</h3>
+            <h3>翻译历史 · 可按关键词 / 语言对筛选，点「修正并记住」一键纠错</h3>
             <div class="field-row">
-                <button class="mini-btn ghost" onclick="historyRefresh()">刷新</button>
-                <button class="mini-btn danger" onclick="historyClear()">清空</button>
+                <input id="histKeyword" class="grow field-input" placeholder="搜索原文或译文…" onkeypress="if(event.key==='Enter')historyRefresh()">
+                <select id="histSource"><option value="">全部源语言</option><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select>
+                <select id="histTarget"><option value="">全部目标语言</option><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select>
+                <button class="mini-btn" onclick="historyRefresh()">搜索</button>
+                <button class="mini-btn ghost" onclick="historyClear()">清空</button>
             </div>
+            <div class="muted" id="histTotal" style="padding:12px 20px 0"></div>
             <div id="historyList" class="list"></div>
         </div>
-    </div>
 
-    <div class="latency">
-        延迟: <span id="latencyDisplay">--</span> ms
-    </div>
+        <div id="panelSessions" class="panel">
+            <h3>同传会话记录 · 房间结束后自动保存，可回看双语全文</h3>
+            <div class="field-row">
+                <button class="mini-btn ghost" onclick="sessionsRefresh()">刷新</button>
+                <span class="muted" id="sessionHint">选择一条会话查看双语记录</span>
+            </div>
+            <div id="sessionList" class="list"></div>
+            <div id="sessionDetail" class="list" style="margin-top:12px"></div>
+        </div>
 
-    <script>
+        <div id="panelMetrics" class="panel">
+            <h3>运行看板 · 缓存命中率 / 延迟 / 失败率（进程启动以来累计）</h3>
+            <div class="field-row">
+                <button class="mini-btn" onclick="metricsRefresh()">刷新数据</button>
+                <button class="mini-btn ghost" onclick="cacheClear()">清空缓存</button>
+            </div>
+            <div id="metricsBox" class="list"></div>
+        </div>
+    </main>
+</div>
+
+<script>
         // State
         let isRecording = false;
         let recognition = null;
@@ -675,14 +674,24 @@
             }
         }
 
-        // Push the current language/mode settings to the live socket.
+        // Parse the session terminology box into a context value the backend
+        // understands: ["term", "src=>dst"]. Empty box -> null (no context).
+        function getContext() {
+            const el = document.getElementById('sessionContext');
+            const raw = el ? el.value.trim() : '';
+            if (!raw) return [];
+            return raw.split(/[,;，；\n]/).map(s => s.trim()).filter(Boolean);
+        }
+
+        // Push the current language/mode/context settings to the live socket.
         function sendWSConfig() {
             if (!ws || ws.readyState !== WebSocket.OPEN) return;
             ws.send(JSON.stringify({
                 type: 'config',
                 source_lang: document.getElementById('sourceLang').value,
                 target_lang: document.getElementById('targetLang').value,
-                mode: currentMode
+                mode: currentMode,
+                context: getContext()
             }));
         }
 
@@ -746,7 +755,9 @@
         // Speech Recognition (Web Speech API)
         function initSpeechRecognition() {
             if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-                updateStatus('您的浏览器不支持语音识别', 'error');
+                updateStatus('此环境不支持语音识别，请用系统 Chrome 打开 localhost:8002 并允许麦克风', 'error');
+                const rb = document.getElementById('recordBtn');
+                if (rb) { rb.classList.add('unavailable'); rb.title = '请用系统 Chrome 打开 localhost:8002 并允许麦克风'; }
                 return;
             }
 
@@ -760,7 +771,7 @@
             recognition.onstart = () => {
                 isRecording = true;
                 document.getElementById('recordBtn').classList.add('recording');
-                updateStatus('🎤 正在录音...', 'success');
+                updateStatus('正在录音...', 'success');
             };
 
             recognition.onend = () => {
@@ -784,27 +795,58 @@
 
             recognition.onerror = (event) => {
                 console.error('Speech recognition error:', event.error);
-                if (event.error !== 'no-speech') {
-                    updateStatus('语音识别错误: ' + event.error, 'error');
+                const rb = document.getElementById('recordBtn');
+                const code = event.error;
+                if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'permission-denied') {
+                    isRecording = false;
+                    if (rb) rb.classList.remove('recording');
+                    updateStatus('麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试', 'error');
+                } else if (code === 'audio-capture') {
+                    isRecording = false;
+                    if (rb) rb.classList.remove('recording');
+                    updateStatus('未检测到麦克风设备', 'error');
+                } else if (code === 'network') {
+                    isRecording = false;
+                    if (rb) rb.classList.remove('recording');
+                    updateStatus('语音识别服务连不上（检查网络，或改用系统 Chrome）', 'error');
+                } else if (code !== 'no-speech' && code !== 'aborted') {
+                    updateStatus('语音识别错误: ' + code, 'error');
                 }
             };
         }
 
         // Toggle recording
         function toggleRecord() {
+            const btn = document.getElementById('recordBtn');
             if (!recognition) {
-                updateStatus('语音识别不可用', 'error');
+                updateStatus('此环境不支持语音识别，请用系统 Chrome 打开 localhost:8002 并允许麦克风', 'error');
+                if (btn) btn.classList.add('unavailable');
                 return;
             }
 
             if (isRecording) {
                 isRecording = false;
-                recognition.stop();
-                document.getElementById('recordBtn').classList.remove('recording');
+                try { recognition.stop(); } catch (e) { console.warn('stop failed', e); }
+                btn.classList.remove('recording');
                 updateStatus('录音已停止', 'success');
             } else {
                 recognition.lang = document.getElementById('sourceLang').value;
-                recognition.start();
+                updateStatus('正在请求麦克风权限…', '');
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.error('Speech recognition start failed:', e);
+                    isRecording = false;
+                    btn.classList.remove('recording');
+                    const name = (e && e.name) || '';
+                    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+                        updateStatus('麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试', 'error');
+                    } else if (name === 'InvalidStateError') {
+                        updateStatus('录音已在运行，请稍候', 'error');
+                    } else {
+                        updateStatus('无法启动录音：' + ((e && e.message) ? e.message : String(e)), 'error');
+                    }
+                }
             }
         }
 
@@ -859,7 +901,8 @@
                         text: text,
                         source_lang: sourceLang,
                         target_lang: targetLang,
-                        mode: currentMode
+                        mode: currentMode,
+                        context: getContext()
                     })
                 });
                 const data = await response.json();
@@ -901,7 +944,7 @@
 
             const label = document.createElement('div');
             label.className = 'label';
-            label.textContent = type === 'original' ? '👤 你说' : '🎧 翻译结果';
+            label.textContent = type === 'original' ? '原文' : '译文';
 
             const body = document.createElement('div');
             body.className = 'text';
@@ -1019,12 +1062,14 @@
 
         // ============ Tab switching ============
         function switchTab(name) {
-            ['translate', 'conference', 'glossary', 'history', 'ab'].forEach(n => {
+            ['translate', 'conference', 'glossary', 'history', 'sessions', 'ab', 'metrics'].forEach(n => {
                 document.getElementById('panel' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('active', n === name);
                 document.getElementById('tab' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('active', n === name);
             });
             if (name === 'glossary') glossLoad();
             if (name === 'history') historyRefresh();
+            if (name === 'sessions') sessionsRefresh();
+            if (name === 'metrics') metricsRefresh();
         }
 
         // ============ Conference (bidirectional interpreting) ============
@@ -1042,7 +1087,7 @@
                     target_lang: document.getElementById('confTarget').value,
                     mode: currentMode
                 }));
-                document.getElementById('confJoinBtn').textContent = '已加入 ✓';
+                document.getElementById('confJoinBtn').textContent = '已加入';
                 updateStatus(`已加入房间 ${room}`, 'success');
             };
             confWs.onmessage = (e) => {
@@ -1056,7 +1101,11 @@
                 } else if (d.type === 'interpretation') {
                     const line = document.createElement('div');
                     line.className = 'room-line';
-                    line.innerHTML = `<b>${d.from}</b> 说：${escapeHtml(d.original)}<br>→ 译文：${escapeHtml(d.translated)}`;
+                    // Speaker label with backend-provided stable colour; all
+                    // text escaped to avoid HTML injection from remote peers.
+                    const who = d.speaker || d.from || '匿名';
+                    const badge = `<b style="color:${escapeHtml(d.speaker_color || '#667eea')}">${escapeHtml(who)}</b>`;
+                    line.innerHTML = `${badge} 说：${escapeHtml(d.original)}<br>→ 译文：${escapeHtml(d.translated)}`;
                     document.getElementById('confLines').appendChild(line);
                     document.getElementById('confLines').scrollTop = document.getElementById('confLines').scrollHeight;
                     speakText(d.translated);
@@ -1078,9 +1127,11 @@
             const text = input.value.trim();
             if (!text) return;
             if (!confWs || confWs.readyState !== WebSocket.OPEN) { updateStatus('请先加入房间', 'error'); return; }
-            confWs.send(JSON.stringify({ type: 'text', text }));
+            const name = document.getElementById('confName').value.trim() || '匿名';
+            confWs.send(JSON.stringify({ type: 'text', text, speaker: name }));
             input.value = '';
         }
+
         function escapeHtml(s) {
             const div = document.createElement('div');
             div.textContent = s || '';
@@ -1128,11 +1179,20 @@
         // ============ History ============
         async function historyRefresh() {
             try {
-                const res = await fetch('/history?limit=50');
+                const kw = document.getElementById('histKeyword').value.trim();
+                const sl = document.getElementById('histSource').value;
+                const tl = document.getElementById('histTarget').value;
+                const params = new URLSearchParams({ limit: '50' });
+                if (kw) params.set('keyword', kw);
+                if (sl) params.set('source_lang', sl);
+                if (tl) params.set('target_lang', tl);
+                const res = await fetch('/history?' + params.toString());
                 const data = await res.json();
                 const list = document.getElementById('historyList');
                 list.innerHTML = '';
-                if (!data.items.length) { list.innerHTML = '<div class="empty">暂无历史</div>'; return; }
+                document.getElementById('histTotal').textContent =
+                    `共 ${data.total != null ? data.total : data.items.length} 条`;
+                if (!data.items.length) { list.innerHTML = '<div class="empty">暂无匹配历史</div>'; return; }
                 data.items.forEach(h => {
                     const row = document.createElement('div');
                     row.className = 'list-item';
@@ -1142,14 +1202,151 @@
                     row.innerHTML = `<div class="muted">${escapeHtml(t)} · ${h.source_lang}→${h.target_lang} · ${h.mode}${h.provider && h.provider !== 'mymemory' ? ' · ' + escapeHtml(h.provider) : ''}</div>
                         <div>${escapeHtml(h.original)}</div>
                         <div style="color:#667eea">→ ${escapeHtml(h.translated)}</div>`;
+                    const fix = document.createElement('button');
+                    fix.className = 'mini-btn ghost';
+                    fix.textContent = '修正并记住';
+                    fix.title = '把正确译文写入术语表，下次自动使用';
+                    fix.onclick = () => historyCorrect(h.id, h.translated);
+                    row.appendChild(fix);
                     list.appendChild(row);
                 });
             } catch (e) { updateStatus('加载历史失败', 'error'); }
+        }
+        async function historyCorrect(id, current) {
+            const corrected = prompt('输入正确译文（将写入术语表并立即生效）：', current);
+            if (corrected == null || !corrected.trim()) return;
+            try {
+                const res = await fetch(`/history/${id}/correct`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ translated: corrected.trim() })
+                });
+                const data = await res.json();
+                if (!res.ok) { updateStatus(data.detail || '修正失败', 'error'); return; }
+                updateStatus('已记住修正，术语表已更新', 'success');
+                historyRefresh();
+            } catch (e) { updateStatus('修正失败: ' + e.message, 'error'); }
         }
         async function historyClear() {
             if (!confirm('确定清空全部翻译历史？')) return;
             await fetch('/history', { method: 'DELETE' });
             historyRefresh();
+        }
+
+        // ============ Glossary CSV ============
+        async function glossImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const res = await fetch('/glossary/import', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        csv: text,
+                        source_lang: document.getElementById('glossFrom').value,
+                        target_lang: document.getElementById('glossTo').value
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) { updateStatus(data.detail || '导入失败', 'error'); return; }
+                document.getElementById('glossImportResult').textContent =
+                    `新增 ${data.added} 条，跳过 ${data.skipped} 条`;
+                updateStatus('术语导入完成', 'success');
+                glossLoad();
+            } catch (e) { updateStatus('导入失败: ' + e.message, 'error'); }
+            event.target.value = '';
+        }
+        async function glossExport() {
+            const sl = document.getElementById('glossFrom').value;
+            const tl = document.getElementById('glossTo').value;
+            const res = await fetch(`/glossary/export?source_lang=${sl}&target_lang=${tl}`);
+            if (!res.ok) { updateStatus('导出失败', 'error'); return; }
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'aquila-glossary.csv';
+            document.body.appendChild(a); a.click(); a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        // ============ Persisted sessions ============
+        async function sessionsRefresh() {
+            try {
+                const res = await fetch('/sessions?limit=50');
+                const data = await res.json();
+                const list = document.getElementById('sessionList');
+                list.innerHTML = '';
+                if (!data.items.length) { list.innerHTML = '<div class="empty">暂无会话记录（房间结束后自动保存）</div>'; return; }
+                data.items.forEach(s => {
+                    const row = document.createElement('div');
+                    row.className = 'list-item';
+                    const t = new Date(s.created_at * 1000).toLocaleString();
+                    const label = document.createElement('span');
+                    label.innerHTML = `<b>${escapeHtml(s.room_id)}</b> <span class="muted">${escapeHtml(t)} · ${s.turns} 轮</span>`;
+                    label.style.cursor = 'pointer';
+                    label.onclick = () => sessionDetail(s.id, s.room_id);
+                    const srt = document.createElement('button');
+                    srt.className = 'mini-btn ghost'; srt.textContent = '导出 SRT';
+                    srt.onclick = () => {
+                        const a = document.createElement('a');
+                        a.href = `/sessions/${s.id}/srt?target_lang=zh&infer=true`;
+                        a.download = `session-${s.id}.srt`;
+                        document.body.appendChild(a); a.click(); a.remove();
+                    };
+                    row.appendChild(label); row.appendChild(srt);
+                    list.appendChild(row);
+                });
+            } catch (e) { updateStatus('加载会话失败', 'error'); }
+        }
+        async function sessionDetail(id, room) {
+            try {
+                const res = await fetch(`/sessions/${id}`);
+                const data = await res.json();
+                const box = document.getElementById('sessionDetail');
+                box.innerHTML = `<div class="muted">会话 ${escapeHtml(room || data.room_id)} · ${data.transcript.length} 轮</div>`;
+                data.transcript.forEach(t => {
+                    const line = document.createElement('div');
+                    line.className = 'room-line';
+                    const interps = t.interpretations || {};
+                    const trans = Object.entries(interps).map(([lang, txt]) => `[${escapeHtml(lang)}] ${escapeHtml(txt)}`).join(' / ');
+                    line.innerHTML = `<b>${escapeHtml(t.speaker || '')}</b> ${escapeHtml(t.original)}${trans ? '<br>→ ' + trans : ''}`;
+                    box.appendChild(line);
+                });
+            } catch (e) { updateStatus('加载会话详情失败', 'error'); }
+        }
+
+        // ============ Metrics board ============
+        async function metricsRefresh() {
+            try {
+                const res = await fetch('/metrics');
+                const data = await res.json();
+                const box = document.getElementById('metricsBox');
+                box.innerHTML = '';
+                const pct = v => (v * 100).toFixed(1) + '%';
+                const cards = [
+                    ['翻译请求数', data.requests],
+                    ['缓存命中率', pct(data.cache.hit_rate)],
+                    ['平均延迟', data.avg_latency_ms + ' ms'],
+                    ['失败率', pct(data.failure_rate)],
+                    ['缓存占用', `${data.cache.hits + data.cache.misses} 次查询`]
+                ];
+                cards.forEach(([label, value]) => {
+                    const row = document.createElement('div');
+                    row.className = 'list-item';
+                    row.innerHTML = `<span>${escapeHtml(label)}</span><b>${escapeHtml(String(value))}</b>`;
+                    box.appendChild(row);
+                });
+                Object.entries(data.providers || {}).forEach(([name, p]) => {
+                    const row = document.createElement('div');
+                    row.className = 'list-item';
+                    row.innerHTML = `<span class="muted">${escapeHtml(name)}</span><span>${p.calls} 次 · ${p.avg_latency_ms}ms · 失败 ${pct(p.failure_rate)}</span>`;
+                    box.appendChild(row);
+                });
+            } catch (e) { updateStatus('加载看板失败', 'error'); }
+        }
+        async function cacheClear() {
+            await fetch('/cache/clear', { method: 'POST' });
+            updateStatus('缓存已清空', 'success');
+            metricsRefresh();
         }
 
         async function confExportSrt() {
@@ -1187,7 +1384,7 @@
                 data.candidates.forEach((c, i) => {
                     const row = document.createElement('div');
                     row.className = 'message';
-                    const badge = c.name === data.best ? ' ★ 推荐' : (c.name === data.fastest ? ' ⚡ 最快' : '');
+                    const badge = c.name === data.best ? ' · 推荐' : (c.name === data.fastest ? ' · 最快' : '');
                     row.innerHTML = `<div class="label">${escapeHtml(c.name)}${badge}</div>
                         <div class="text">${escapeHtml(c.text)}</div>
                         <div class="room-line">评分 ${c.score} · ${c.latency_ms}ms · 术语 ${c.term_coverage}${c.missing_terms.length ? ' · 缺失: ' + escapeHtml(c.missing_terms.join(',')) : ''}</div>`;

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aquila 流式 ASR 实验室</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 900px; color: #222; }
+    h1 { font-size: 1.4rem; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    input, button, select { padding: .4rem .6rem; margin: .2rem; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+    .out { background: #f6f8fa; border-radius: 4px; padding: .6rem; min-height: 2rem; font-family: monospace; }
+    .tag { font-size: .75rem; color: #666; }
+  </style>
+</head>
+<body>
+  <h1>流式 ASR 实验室 <span class="tag">VAD 端点检测 + LocalAgreement 稳态切分</span></h1>
+
+  <div class="card">
+    <h3>① VAD 分句（端点检测）</h3>
+    <p class="tag">逐帧喂入 (时间戳, 能量)，静音超过阈值自动成句</p>
+    <button onclick="newVad()">新建会话</button>
+    <input id="vadT" type="number" step="0.1" value="0.0" placeholder="时间戳" />
+    <input id="vadE" type="number" step="0.01" value="0.5" placeholder="能量 0~1" />
+    <input id="vadText" value="你" placeholder="该帧文字" />
+    <button onclick="feedVad()">喂一帧</button>
+    <div class="out" id="vadOut">会话未创建</div>
+  </div>
+
+  <div class="card">
+    <h3>② LocalAgreement 稳态切分</h3>
+    <p class="tag">喂入每轮完整假设，只输出连续两轮都认同的稳定前缀</p>
+    <button onclick="newStable()">新建会话</button>
+    <input id="hyp" value="你好世界" placeholder="本轮完整假设" style="width:20rem" />
+    <button onclick="updateStable()">提交假设</button>
+    <div class="out" id="stableOut">会话未创建</div>
+  </div>
+
+  <script>
+    let vadSid = null, stableSid = null;
+    async function post(url, body) {
+      const r = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body||{}) });
+      return r.json();
+    }
+    async function newVad() {
+      const d = await post('/api/stream/utterances/session', {});
+      vadSid = d.session_id; document.getElementById('vadOut').textContent = '会话: ' + vadSid;
+    }
+    async function feedVad() {
+      if (!vadSid) return alert('请先新建会话');
+      const d = await post(`/api/stream/utterances/${vadSid}/feed`, {
+        timestamp: parseFloat(document.getElementById('vadT').value),
+        energy: parseFloat(document.getElementById('vadE').value),
+        text: document.getElementById('vadText').value,
+      });
+      let out = document.getElementById('vadOut');
+      if (d.utterance) out.textContent = `成句: ${d.utterance.text} (${d.utterance.start}s~${d.utterance.end}s)`;
+      else out.textContent = `说话中: ${d.speaking}`;
+    }
+    async function newStable() {
+      const d = await post('/api/stream/stable/session', {});
+      stableSid = d.session_id; document.getElementById('stableOut').textContent = '会话: ' + stableSid;
+    }
+    async function updateStable() {
+      if (!stableSid) return alert('请先新建会话');
+      const d = await post(`/api/stream/stable/${stableSid}/update`, {
+        hypothesis: document.getElementById('hyp').value,
+      });
+      document.getElementById('stableOut').textContent =
+        (d.commit ? `新稳定: ${d.commit.text}  |  ` : '') + '累计: ' + d.committed_text;
+    }
+  </script>
+</body>
+</html>

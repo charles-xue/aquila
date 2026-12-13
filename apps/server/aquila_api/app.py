@@ -15,11 +15,15 @@ from pydantic import BaseModel
 
 from aquila.domain.ab_compare import compare_translations
 from aquila.domain.prosody import Prosody
+from aquila.domain.session_context import SessionContext
 from aquila.domain.subtitle import build_bilingual_srt, infer_speakers, transcript_from_room
 from aquila.infrastructure.translators import CloudTranslator, OfflineTranslator
 from aquila.infrastructure.translators.resilient import ResilientTranslator, TranslationCache
 from aquila.infrastructure.tts import tts_manager
-from aquila.infrastructure.storage import SQLiteHistoryStore, SQLiteGlossaryStore
+from aquila.infrastructure.metrics import MetricsCollector
+from aquila.infrastructure.storage import (
+    SQLiteHistoryStore, SQLiteGlossaryStore, SQLiteSessionStore,
+)
 from aquila_api.config import WEB_DIR, DATA_DIR
 from aquila_api.rooms import RoomManager, conference_socket
 from aquila_api.device import DeviceRegistry, device_socket
@@ -33,6 +37,9 @@ class TranslateRequest(BaseModel):
     source_lang: str = "en"
     target_lang: str = "zh"
     mode: str = "cloud"
+    # Request-scoped terminology: brands/names kept verbatim, or "src=>dst".
+    # Never persisted; clamped in the domain layer. See SessionContext.
+    context: object = None
 
 
 # TTS request model
@@ -48,6 +55,10 @@ class TTSRequest(BaseModel):
 
 
 app = FastAPI(title="实时翻译后端")
+
+# 流式断句 / 稳态切分端点：自包含 APIRouter，一行挂载。
+from aquila_api.stream_router import router as stream_router
+app.include_router(stream_router)
 
 # CORS: default to same-origin/localhost only. Set AQUILA_CORS_ORIGINS="*" to
 # explicitly allow any origin (credentials are then disabled by browsers anyway).
@@ -101,33 +112,55 @@ _CACHE_SIZE = int(os.environ.get("AQUILA_CACHE_SIZE", "512"))
 _RETRIES = int(os.environ.get("AQUILA_TRANSLATE_RETRIES", "2"))
 _cloud_raw = CloudTranslator(provider=CLOUD_PROVIDER)
 _offline_raw = OfflineTranslator()
+# One collector shared by both translators; /metrics reads a single snapshot.
+metrics = MetricsCollector()
 cloud_translator = ResilientTranslator(
     _cloud_raw,
     cache=TranslationCache(capacity=_CACHE_SIZE),
     retries=_RETRIES,
     salt=CLOUD_PROVIDER,
+    metrics=metrics,
+    metrics_label=CLOUD_PROVIDER,
 )
 offline_translator = ResilientTranslator(
-    _offline_raw, cache=TranslationCache(capacity=_CACHE_SIZE), retries=0, salt="offline"
+    _offline_raw, cache=TranslationCache(capacity=_CACHE_SIZE), retries=0, salt="offline",
+    metrics=metrics, metrics_label="offline",
 )
 
-# Persistence: translation history + per-language-pair glossary.
+# Persistence: translation history + per-language-pair glossary + sessions.
 history_store = SQLiteHistoryStore(DATA_DIR / "history.sqlite3")
 glossary_store = SQLiteGlossaryStore(DATA_DIR / "glossary.sqlite3")
+session_store = SQLiteSessionStore(DATA_DIR / "sessions.sqlite3")
 
 
-async def _translate_with_extras(text: str, source_lang: str, target_lang: str, mode: str):
-    """Apply glossary masking, translate, restore terms, and record history."""
+async def _translate_with_extras(
+    text: str, source_lang: str, target_lang: str, mode: str,
+    context: object = None,
+):
+    """Apply glossary + session context masking, translate, restore, record history."""
+    # Persistent glossary first, then request-scoped context on top.
     masked, placeholders = glossary_store.apply(text, source_lang, target_lang)
+    session_ctx = SessionContext.parse(context)
+    ctx_masked, ctx_used = session_ctx.apply(masked)
+    masked = ctx_masked
+
     translator = _select_translator(mode)
     raw = await translator.translate(masked, source_lang, target_lang)
-    translated = glossary_store.restore(raw, placeholders)
+    # Restore in reverse order: context tokens use a distinct prefix so the
+    # two passes cannot collide, but restoring context before glossary keeps
+    # the composition correct if a term overlaps.
+    translated = SessionContext.restore(raw, ctx_used)
+    translated = glossary_store.restore(translated, placeholders)
     history_store.add(source_lang, target_lang, text, translated, mode, CLOUD_PROVIDER)
     return translated
 
 
 # Bidirectional conference room manager (uses the same translation pipeline).
-room_manager = RoomManager(_translate_with_extras)
+# On last-leave it hands the transcript to the session store for persistence.
+room_manager = RoomManager(
+    _translate_with_extras,
+    save_session=lambda rid, transcript, roster: session_store.save(rid, transcript, roster),
+)
 
 # Earbud / companion-phone device channel.
 device_registry = DeviceRegistry()
@@ -246,7 +279,8 @@ async def translate_text(request: TranslateRequest):
         request.text, request.source_lang, request.target_lang, request.mode
     )
     result = await _translate_with_extras(
-        request.text, request.source_lang, request.target_lang, request.mode
+        request.text, request.source_lang, request.target_lang, request.mode,
+        context=request.context,
     )
     return {"translated": result}
 
@@ -292,13 +326,13 @@ async def websocket_translate(websocket: WebSocket):
     await websocket.accept()
 
     # Per-connection state — never share config across sockets.
-    cfg = {"source_lang": "en", "target_lang": "zh", "mode": "cloud"}
+    cfg = {"source_lang": "en", "target_lang": "zh", "mode": "cloud", "context": None}
     translator = _select_translator(cfg["mode"])
     ready_sent = False
 
     def apply_config(data: dict):
         nonlocal translator
-        for key in ("source_lang", "target_lang", "mode"):
+        for key in ("source_lang", "target_lang", "mode", "context"):
             if key in data and data[key] is not None:
                 cfg[key] = data[key]
         translator = _select_translator(cfg["mode"])
@@ -344,7 +378,8 @@ async def websocket_translate(websocket: WebSocket):
 
             try:
                 translated = await _translate_with_extras(
-                    text_chunk, cfg["source_lang"], cfg["target_lang"], cfg["mode"]
+                    text_chunk, cfg["source_lang"], cfg["target_lang"], cfg["mode"],
+                    context=cfg.get("context"),
                 )
                 await websocket.send_json({
                     "type": "translation",
@@ -434,9 +469,51 @@ async def ab_compare(request: ABRequest):
 # ============ History API ============
 
 @app.get("/history")
-async def get_history(limit: int = 50, offset: int = 0):
-    """查询翻译历史（最新在前）。"""
-    return {"items": history_store.list(limit=limit, offset=offset)}
+async def get_history(
+    limit: int = 50,
+    offset: int = 0,
+    keyword: str = "",
+    source_lang: str = "",
+    target_lang: str = "",
+    mode: str = "",
+):
+    """查询翻译历史（最新在前），支持关键词 / 语言对 / 模式筛选。"""
+    return {
+        "items": history_store.list(
+            limit=limit, offset=offset, keyword=keyword,
+            source_lang=source_lang, target_lang=target_lang, mode=mode,
+        ),
+        "total": history_store.count(
+            keyword=keyword, source_lang=source_lang,
+            target_lang=target_lang, mode=mode,
+        ),
+    }
+
+
+class CorrectionRequest(BaseModel):
+    translated: str
+
+
+@app.post("/history/{entry_id}/correct")
+async def correct_history(entry_id: int, request: CorrectionRequest):
+    """把一条错译修正为正确译文，并回写术语表、清缓存，形成纠错闭环。
+
+    以该条历史的 原文 为 source、修正译文 为 target，按原语言对写进术语表；
+    下次同样内容走 glossary 掩码时就会直接用修正译文，避免重复犯错。
+    """
+    corrected = (request.translated or "").strip()
+    if not corrected or len(corrected) > 5000:
+        raise HTTPException(status_code=400, detail="invalid translated text")
+    entry = history_store.get(entry_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="history entry not found")
+    term = glossary_store.add(
+        entry["original"], corrected,
+        entry["source_lang"], entry["target_lang"],
+    )
+    history_store.update_translated(entry_id, corrected)
+    await asyncio.gather(cloud_translator.cache.clear(), offline_translator.cache.clear())
+    return {"ok": True, "term": term, "entry_id": entry_id}
 
 
 @app.delete("/history")
@@ -489,6 +566,144 @@ async def reload_glossary():
     glossary_store._load_masks()
     await asyncio.gather(cloud_translator.cache.clear(), offline_translator.cache.clear())
     return {"ok": True, "count": len(glossary_store.list())}
+
+
+# ============ Glossary CSV import / export ============
+
+@app.get("/glossary/export")
+async def export_glossary_csv(source_lang: str | None = None, target_lang: str | None = None):
+    """Export glossary terms as UTF-8 CSV (BOM included for Excel)."""
+    import csv
+    import io
+
+    items = glossary_store.list(source_lang, target_lang)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["source", "target", "source_lang", "target_lang"])
+    for t in items:
+        writer.writerow([t["source"], t["target"], t["source_lang"], t["target_lang"]])
+    content = "\ufeff" + buf.getvalue()
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="aquila-glossary.csv"'},
+    )
+
+
+class GlossaryImportRequest(BaseModel):
+    csv: str
+    source_lang: str = "en"
+    target_lang: str = "zh"
+    replace: bool = False
+
+
+@app.post("/glossary/import")
+async def import_glossary_csv(request: GlossaryImportRequest):
+    """Import glossary terms from CSV `source,target[,source_lang,target_lang]`.
+
+    The first row is treated as a header when it starts with `source`. Rows
+    without a language pair fall back to the request defaults. Returns a
+    per-row error list instead of failing the whole batch, and clears caches
+    once afterwards so restored terms take effect immediately.
+    """
+    import csv
+    import io
+
+    rows = list(csv.reader(io.StringIO(request.csv)))
+    if not rows:
+        raise HTTPException(status_code=400, detail="CSV is empty")
+    if rows[0] and rows[0][0].strip().lower() == "source":
+        rows = rows[1:]
+    added = 0
+    skipped = 0
+    errors: list[dict] = []
+    for line_no, row in enumerate(rows, start=2):
+        if not row or all(not c.strip() for c in row):
+            continue
+        if len(row) < 2 or not row[0].strip() or not row[1].strip():
+            skipped += 1
+            errors.append({"line": line_no, "reason": "缺少 source 或 target"})
+            continue
+        s_lang = row[2].strip() if len(row) > 2 and row[2].strip() else request.source_lang
+        t_lang = row[3].strip() if len(row) > 3 and row[3].strip() else request.target_lang
+        try:
+            glossary_store.add(row[0].strip(), row[1].strip(), s_lang, t_lang)
+            added += 1
+        except ValueError as exc:
+            skipped += 1
+            errors.append({"line": line_no, "reason": str(exc)})
+    if request.replace:
+        # Replace semantics: drop terms for the affected language pairs that
+        # were not present in the uploaded file.
+        wanted = {
+            (row[0].strip(), row[1].strip(),
+             row[2].strip() if len(row) > 2 and row[2].strip() else request.source_lang,
+             row[3].strip() if len(row) > 3 and row[3].strip() else request.target_lang)
+            for row in rows if len(row) >= 2 and row[0].strip() and row[1].strip()
+        }
+        for term in list(glossary_store.list(request.source_lang, request.target_lang)):
+            key = (term["source"], term["target"], term["source_lang"], term["target_lang"])
+            if key not in wanted:
+                glossary_store.delete(term["id"])
+    glossary_store._load_masks()
+    await asyncio.gather(cloud_translator.cache.clear(), offline_translator.cache.clear())
+    return {
+        "added": added, "skipped": skipped, "errors": errors[:50],
+        "total": len(glossary_store.list()),
+    }
+
+
+# ============ Persisted conference sessions ============
+
+@app.get("/sessions")
+async def list_sessions(limit: int = 50, offset: int = 0):
+    """List persisted conference sessions (newest first)."""
+    return {"items": session_store.list(limit=limit, offset=offset)}
+
+
+@app.get("/sessions/{session_id}")
+async def get_session(session_id: int):
+    """Return a full persisted session incl. bilingual transcript."""
+    record = session_store.get(session_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    return record
+
+
+@app.delete("/sessions/{session_id}")
+async def delete_session(session_id: int):
+    if not session_store.delete(session_id):
+        raise HTTPException(status_code=404, detail="session not found")
+    return {"deleted": session_id}
+
+
+@app.get("/sessions/{session_id}/srt")
+async def session_srt(session_id: int, target_lang: str = "zh", infer: bool = False):
+    """Export a persisted session's transcript as bilingual SRT."""
+    record = session_store.get(session_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    rows = transcript_from_room(record)
+    if infer:
+        rows = infer_speakers(rows)
+    srt = build_bilingual_srt(rows, target_lang=target_lang)
+    return Response(
+        content=srt,
+        media_type="application/x-subrip; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="session-{session_id}.srt"'},
+    )
+
+
+# ============ Runtime metrics ============
+
+@app.get("/metrics")
+async def runtime_metrics():
+    """Cumulative cache-hit / latency / failure snapshot since process start."""
+    return {
+        **metrics.snapshot(),
+        "cache_capacity": _CACHE_SIZE,
+        "cloud_provider": CLOUD_PROVIDER,
+    }
 
 
 # ============ TTS API Endpoints ============
