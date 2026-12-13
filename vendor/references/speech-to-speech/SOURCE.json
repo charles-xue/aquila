@@ -1,0 +1,8 @@
+{
+  "name": "speech-to-speech",
+  "source": "https://github.com/huggingface/speech-to-speech",
+  "branch": "main",
+  "synced_via": "git clone --depth 1 (GitHub)",
+  "file_count": 471,
+  "note": "Read-only upstream reference. Binary/large release assets omitted where trimmed."
+}
