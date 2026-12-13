@@ -21,6 +21,7 @@ from aquila.domain import BaseTTS, escape_xml_text, infer_lang_from_voice
 from aquila.domain.prosody import Prosody
 from .cache import AudioCache, audio_cache_from_env
 from .edge import EdgeTTS
+from .local import SherpaOnnxTTS
 
 logger = logging.getLogger(__name__)
 
@@ -307,6 +308,7 @@ class TTSManager:
     def __init__(self, cache: AudioCache | None = _CACHE_UNSET):
         self.providers = {
             "webspeech": WebSpeechTTS(),
+            "local": SherpaOnnxTTS(),
             "edge": EdgeTTS(),
             "volcengine": VolcengineTTS(),
             "aliyun": AliyunTTS(),
@@ -326,6 +328,8 @@ class TTSManager:
         credentials = credentials or {}
         if name == "edge":
             return self.providers["edge"]
+        if name == "local":
+            return self.providers["local"]
         if name == "volcengine":
             return VolcengineTTS(
                 api_key=credentials.get("api_key"),

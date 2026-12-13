@@ -4,7 +4,7 @@ import unittest
 
 from aquila.domain.asr import Transcript
 from aquila.infrastructure.asr import (
-    NoopASR, FasterWhisperASR, ASRManager, pcm16_to_float32,
+    NoopASR, FasterWhisperASR, SherpaOnnxStreamingASR, ASRManager, pcm16_to_float32,
 )
 
 
@@ -95,6 +95,14 @@ class AsrManagerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 await ASRManager("none").transcribe(b"")
         asyncio.run(run())
+
+    def test_sherpa_onnx_capability_shape(self):
+        s = SherpaOnnxStreamingASR()
+        cap = s.capability()
+        self.assertEqual(cap["name"], "sherpa-onnx")
+        self.assertTrue(cap["streaming"])
+        self.assertIn("zh", cap["supported_languages"])
+        self.assertIn("en", cap["supported_languages"])
 
 
 if __name__ == "__main__":

@@ -352,7 +352,14 @@ class SherpaOnnxStreamingASR(BaseASR):
         if not self.available():
             return False
         try:
-            await self._ensure_model()
+            rec = await self._ensure_model()
+            # Run one tiny dummy frame so ONNX runtime JIT warms up at startup
+            # rather than on the user's first spoken word.
+            def warmup() -> None:
+                sess = _SherpaStreamSession(rec)
+                sess.accept_pcm16(b"\x00" * 4096)
+                sess.reset()
+            await asyncio.to_thread(warmup)
             return True
         except Exception as exc:  # noqa: BLE001
             self._load_error = str(exc)

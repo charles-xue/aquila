@@ -309,10 +309,13 @@ async def cache_clear():
 
 @app.on_event("startup")
 async def on_startup():
-    # Preload configured server-side ASR (e.g. faster-whisper) in the background
-    # so the first voice utterance does not pay cold-start model loading latency.
+    # Preload configured server-side ASR and local neural TTS in the background
+    # so the first voice turn does not pay cold-start model loading latency.
     if app.state.asr_manager.capability().get("available"):
         asyncio.create_task(app.state.asr_manager.preload())
+    local_tts = tts_manager.providers.get("local")
+    if local_tts is not None and local_tts.available():
+        asyncio.create_task(local_tts.preload())
 
 
 @app.on_event("shutdown")
@@ -1000,9 +1003,12 @@ async def get_providers():
     """
     获取所有可用的 TTS 服务提供商
     """
+    local_tts = tts_manager.providers.get("local")
+    local_ready = bool(local_tts is not None and local_tts.available())
     providers = [
-        {"id": "webspeech", "name": "浏览器自带", "description": "无需 API Key，直接使用"},
-        {"id": "edge", "name": "Edge 神经语音", "description": "微软 Edge 神经网络语音，免费无需 Key，高拟人（推荐）", "free": True},
+        {"id": "local", "name": "本地极速神经语音（Kokoro）", "description": "本地 CPU 推理，免网零延迟，中英自然拟人（免费）", "free": True, "available": local_ready},
+        {"id": "edge", "name": "Edge 神经语音", "description": "微软 Edge 神经网络语音，免费无需 Key，支持泰语等多语种", "free": True, "available": True},
+        {"id": "webspeech", "name": "浏览器自带", "description": "无需 API Key，直接使用", "available": True},
         {"id": "volcengine", "name": "火山引擎（豆包）", "description": "字节跳动云服务，新应用有免费额度"},
         {"id": "aliyun", "name": "阿里云百炼 CosyVoice", "description": "阿里云 DashScope，每模型 1 万字符免费额度"},
         {"id": "baidu", "name": "百度 TTS", "description": "百度语音合成"},

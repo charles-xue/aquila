@@ -5,7 +5,7 @@
 set -e
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-export AQUILA_ASR_ENGINE="${AQUILA_ASR_ENGINE:-faster-whisper}"
+export AQUILA_ASR_ENGINE="${AQUILA_ASR_ENGINE:-auto}"
 export AQUILA_ASR_MODEL="${AQUILA_ASR_MODEL:-tiny}"
 export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
 exec python apps/server/main.py

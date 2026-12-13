@@ -6,7 +6,11 @@ httpx>=0.24,<1
 # Free, keyless neural TTS (Microsoft Edge read-aloud; no API key needed)
 edge-tts>=7.0,<8
 
-# Optional server-side ASR (local Whisper, no API key). Model downloads on first
+# Ultra-fast free local streaming ASR (<50ms CPU) + Kokoro natural neural TTS
+sherpa-onnx>=1.10,<3
+numpy>=1.24,<3
+
+# Optional server-side multilingual ASR (local Whisper, no API key). Model downloads on first
 # use; set HF_ENDPOINT=https://hf-mirror.com in mainland China. Without this the
 # frontend falls back to browser Web Speech API automatically.
 faster-whisper>=1.0,<2

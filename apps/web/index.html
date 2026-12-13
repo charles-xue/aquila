@@ -395,8 +395,9 @@ body {
         <div class="control-group">
             <label class="caption" for="ttsProvider">Voice · 语音</label>
             <select id="ttsProvider" onchange="updateVoices()">
-                <option value="webspeech">浏览器自带</option>
+                <option value="local">本地极速语音（Kokoro 免网）</option>
                 <option selected value="edge">Edge 神经语音</option>
+                <option value="webspeech">浏览器自带</option>
                 <option value="volcengine">火山引擎</option>
                 <option value="aliyun">阿里云百炼</option>
                 <option value="baidu">百度 TTS</option>
@@ -635,7 +636,8 @@ body {
         let availableVoices = [];
 
         async function initTTS() {
-            // Load voices for default provider
+            // Keep Edge streaming TTS (+ MSE) as default for fastest time-to-first-audio
+            // across all languages (including Thai); local Kokoro is available in the picker.
             await updateVoices();
         }
 
@@ -718,8 +720,8 @@ body {
         function updateTTSCredentials(provider) {
             const box = document.getElementById('ttsCredentials');
             document.querySelectorAll('.cred-fields').forEach(el => el.style.display = 'none');
-            if (provider === 'webspeech' || provider === 'edge') {
-                // edge is free & keyless — no credential fields needed.
+            if (provider === 'webspeech' || provider === 'edge' || provider === 'local') {
+                // local & edge are free & keyless — no credential fields needed.
                 box.style.display = 'none';
                 return;
             }
@@ -912,6 +914,7 @@ body {
 
         // ---------- Progressive Server-side ASR (WebSocket /ws/asr/stream) ----------
         let serverAsrReady = false;
+        let serverAsrSupportedLangs = null; // null = all languages (e.g. Whisper)
         let audioCtx = null;
         let micStream = null;
         let procNode = null;
@@ -919,6 +922,13 @@ body {
         let vadHeardSpeech = false;
         let vadSilentMs = 0;
         let interimEl = null;
+
+        function canUseServerAsrForCurrentLang() {
+            if (!serverAsrReady) return false;
+            if (!serverAsrSupportedLangs || !serverAsrSupportedLangs.length) return true;
+            const lang = (document.getElementById('sourceLang').value || 'auto').toLowerCase();
+            return serverAsrSupportedLangs.includes(lang);
+        }
 
         // Client-side RMS energy thresholds for continuous progressive endpointing.
         const VAD_SPEECH_RMS = 0.015;
@@ -955,11 +965,16 @@ body {
                 const resp = await fetch('/asr/capability');
                 const cap = await resp.json();
                 serverAsrReady = !!cap.available;
+                serverAsrSupportedLangs = Array.isArray(cap.supported_languages)
+                    ? cap.supported_languages.map(s => String(s).toLowerCase())
+                    : null;
                 if (serverAsrReady) {
                     const rb = document.getElementById('recordBtn');
                     if (rb) {
                         rb.classList.remove('unavailable');
-                        rb.title = '渐进式语音识别（本地 Whisper 流式）';
+                        rb.title = cap.streaming
+                            ? '极速帧级流式语音识别（本地 sherpa-onnx）'
+                            : '渐进式语音识别（本地 Whisper 流式）';
                     }
                     console.log('[ASR] server ready:', cap);
                 }
@@ -1122,7 +1137,7 @@ body {
         // Toggle recording
         function toggleRecord() {
             const btn = document.getElementById('recordBtn');
-            if (serverAsrReady) {
+            if (canUseServerAsrForCurrentLang() || (isRecording && asrWs)) {
                 if (isRecording) {
                     stopServerRecording();
                 } else {
@@ -1414,6 +1429,56 @@ body {
             }
         }
 
+        const EDGE_FALLBACK_VOICE_BY_LANG = {
+            th: 'th-TH-PremwadeeNeural',
+            ja: 'ja-JP-NanamiNeural',
+            ko: 'ko-KR-SunHiNeural',
+            zh: 'zh-CN-XiaoxiaoNeural',
+            en: 'en-US-JennyNeural',
+        };
+
+        // Split long translations into short clauses so clause 1 starts speaking
+        // immediately while clause 2 is synthesized in parallel.
+        function splitTtsClauses(text) {
+            const clean = (text || '').trim();
+            if (clean.length <= 28) return [clean];
+            const parts = clean.match(/[^。！？.!?\n]+[。！？.!?\n]*/g) || [clean];
+            return parts.map(s => s.trim()).filter(Boolean);
+        }
+
+        function playAudioBlobWait(blob, seq) {
+            return new Promise((resolve) => {
+                if (seq !== speakSeq) { resolve(); return; }
+                if (currentAudio) {
+                    try { currentAudio.pause(); } catch (_) {}
+                    currentAudio = null;
+                }
+                if (currentAudioUrl) {
+                    try { URL.revokeObjectURL(currentAudioUrl); } catch (_) {}
+                    currentAudioUrl = null;
+                }
+                currentAudioUrl = URL.createObjectURL(blob);
+                currentAudio = new Audio(currentAudioUrl);
+                const a = currentAudio;
+                const finish = () => {
+                    if (currentAudio === a) {
+                        currentAudio = null;
+                        if (currentAudioUrl) {
+                            try { URL.revokeObjectURL(currentAudioUrl); } catch (_) {}
+                            currentAudioUrl = null;
+                        }
+                    }
+                    resolve();
+                };
+                a.onended = finish;
+                a.onerror = finish;
+                const p = a.play();
+                if (p && typeof p.catch === 'function') {
+                    p.catch((e) => { console.warn('audio play blocked:', e); finish(); });
+                }
+            });
+        }
+
         // Text to Speech
         async function speakText(text) {
             if (!text) return;
@@ -1421,63 +1486,83 @@ body {
             stopAudio();                             // kill previous cloud audio now
             if (synthesis) { try { synthesis.cancel(); } catch (_) {} }
 
-            const provider = document.getElementById('ttsProvider').value;
-            const voice = document.getElementById('voiceSelect').value;
+            let provider = document.getElementById('ttsProvider').value;
+            let voice = document.getElementById('voiceSelect').value;
+            const targetLang = (document.getElementById('targetLang').value || '').toLowerCase();
             const ratePct = parseInt(document.getElementById('ttsRate').value, 10) || 0;
+
+            // Local Kokoro supports Chinese & English; auto-route Thai/ja/ko/fr to free Edge streaming.
+            if (provider === 'local' && targetLang && targetLang !== 'zh' && targetLang !== 'en') {
+                provider = 'edge';
+                voice = EDGE_FALLBACK_VOICE_BY_LANG[targetLang] || 'zh-CN-XiaoxiaoNeural';
+            }
 
             if (provider === 'webspeech') {
                 if (!synthesis) return;
                 const utterance = new SpeechSynthesisUtterance(text);
-                utterance.lang = document.getElementById('targetLang').value;
+                utterance.lang = targetLang || 'zh';
                 utterance.rate = Math.max(0.5, Math.min(2.0, 1 + ratePct / 100));
                 utterance.pitch = 1.0;
                 const voices = speechSynthesis.getVoices();
                 const matchedVoice = voices.find(v => v.lang.startsWith(utterance.lang));
                 if (matchedVoice) utterance.voice = matchedVoice;
                 synthesis.speak(utterance);
-            } else {
-                const useStream = provider === 'edge'
-                    && typeof window.MediaSource !== 'undefined'
-                    && MediaSource.isTypeSupported('audio/mpeg');
-                const endpoint = useStream ? '/tts/stream' : '/tts';
-                const ctrl = new AbortController();
-                currentTtsAbort = ctrl;
-                try {
-                    const response = await fetch(endpoint, {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        signal: ctrl.signal,
-                        body: JSON.stringify({
-                            text: text,
-                            provider: provider,
-                            voice: voice,
-                            credentials: collectTTSCredentials(provider),
-                            prosody: {rate: ratePct, volume: 0, pitch: 0}
-                        })
-                    });
+                return;
+            }
 
-                    // 失败响应现在是 4xx/5xx + JSON，绝不能当音频播放。
+            const clauses = splitTtsClauses(text);
+            const useStream = provider === 'edge'
+                && typeof window.MediaSource !== 'undefined'
+                && MediaSource.isTypeSupported('audio/mpeg');
+            const endpoint = useStream ? '/tts/stream' : '/tts';
+            const ctrl = new AbortController();
+            currentTtsAbort = ctrl;
+
+            const fetchClause = (clause) => fetch(endpoint, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                signal: ctrl.signal,
+                body: JSON.stringify({
+                    text: clause,
+                    provider: provider,
+                    voice: voice,
+                    credentials: collectTTSCredentials(provider),
+                    prosody: {rate: ratePct, volume: 0, pitch: 0}
+                })
+            });
+
+            try {
+                // Pipeline: prefetch clause i+1 while clause i is playing.
+                let nextPromise = fetchClause(clauses[0]);
+                for (let i = 0; i < clauses.length; i++) {
+                    if (seq !== speakSeq) return;
+                    const response = await nextPromise;
+                    if (seq !== speakSeq) return;
+                    if (i + 1 < clauses.length) {
+                        nextPromise = fetchClause(clauses[i + 1]);
+                    }
                     const contentType = response.headers.get('content-type') || '';
                     if (response.ok && contentType.includes('audio')) {
                         const cacheHit = response.headers.get('X-TTS-Cache') === 'hit';
-                        if (useStream && !cacheHit && response.body) {
+                        if (clauses.length === 1 && useStream && !cacheHit && response.body) {
                             await playAudioStreamMSE(response, seq);
                         } else {
-                            playAudioBlob(await response.blob(), seq);
+                            await playAudioBlobWait(await response.blob(), seq);
                         }
                     } else {
                         if (seq !== speakSeq) return;
                         let detail = '';
                         try { detail = (await response.json()).detail || ''; } catch (_) {}
                         console.error('TTS API error:', response.status, detail);
-                        speakTextWithBrowser(text);   // fallback to browser TTS
+                        speakTextWithBrowser(clauses.slice(i).join(' '));
+                        return;
                     }
-                } catch (e) {
-                    if (e && e.name === 'AbortError') return;
-                    if (seq !== speakSeq) return;
-                    console.error('TTS error:', e);
-                    speakTextWithBrowser(text);
                 }
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;
+                if (seq !== speakSeq) return;
+                console.error('TTS error:', e);
+                speakTextWithBrowser(text);
             }
         }
 
