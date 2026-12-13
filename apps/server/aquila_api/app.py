@@ -1,23 +1,18 @@
 """
-Real-time Translation Demo Backend
+Real-time Translation Demo Backend (interfaces layer)
 FastAPI server with cloud and offline translation support
 """
-import sys
-import os
-
-# Add current directory to path for imports
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Body
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, Response
-from pydantic import BaseModel
-from typing import AsyncGenerator
 import asyncio
 import json
 
-from translators import CloudTranslator, OfflineTranslator
-from tts import tts_manager
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, Response
+from pydantic import BaseModel
+
+from aquila.infrastructure.translators import CloudTranslator, OfflineTranslator
+from aquila.infrastructure.tts import tts_manager
+from aquila_api.config import WEB_DIR
 
 
 # Request model
@@ -52,16 +47,11 @@ cloud_translator = CloudTranslator(provider="mymemory")
 offline_translator = OfflineTranslator()
 
 
-# Get the directory of this file
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FRONTEND_DIR = os.path.join(os.path.dirname(BASE_DIR), "frontend")
-
-
 @app.get("/")
 async def root():
     """Serve frontend"""
-    frontend_path = os.path.join(FRONTEND_DIR, "index.html")
-    return HTMLResponse(open(frontend_path).read())
+    frontend_path = WEB_DIR / "index.html"
+    return HTMLResponse(frontend_path.read_text(encoding="utf-8"))
 
 
 @app.get("/languages")

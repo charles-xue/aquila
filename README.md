@@ -17,15 +17,14 @@
 ### 1. 安装依赖
 
 ```bash
-cd backend
 pip install -r requirements.txt
 ```
 
 ### 2. 启动服务器
 
 ```bash
-cd backend
-python main.py
+python apps/server/main.py
+# 或：scripts/start.sh（macOS/Linux）、scripts/start_win.ps1（Windows）
 ```
 
 服务器将在 http://localhost:8002 启动。
@@ -53,20 +52,27 @@ python main.py
 
 ## 项目结构
 
-```
+按 Polaris 同款 **Monorepo（`apps/` + `packages/`）+ DDD 分层** 组织，详见 `docs/STRUCTURE.md`：
+
+```text
 Aquila/
-├── frontend/
-│   └── index.html      # 前端页面（HTML + CSS + JS）
-├── backend/
-│   ├── main.py         # FastAPI 后端服务
-│   ├── requirements.txt # Python 依赖
-│   └── translators/
-│       ├── __init__.py
-│       ├── base.py          # 翻译器基类
-│       ├── cloud_translator.py   # 云端翻译
-│       └── offline_translator.py # 离线翻译
+├── apps/
+│   ├── server/                  # 可运行后端应用（interfaces 层）
+│   │   ├── main.py              # 启动入口（uvicorn :8002）
+│   │   └── aquila_api/          # app.py 路由 + config.py 路径配置
+│   └── web/index.html           # 单页前端（HTML + CSS + JS）
+├── packages/core/aquila/        # 可复用核心库（无需安装即可 import）
+│   ├── domain/                  # 领域层：BaseTranslator / BaseTTS 抽象
+│   └── infrastructure/          # 基础设施层：translators + tts 实现
+├── data/                        # 运行时数据（git 忽略）
+├── vendor/                      # 上游第三方源码（只读占位）
+├── scripts/                     # 跨平台启动脚本
+├── docs/                        # 设计文档
+├── requirements.txt             # 顶层统一依赖
 └── README.md
 ```
+
+分层依赖方向：`apps/server`（接口） → `aquila.infrastructure`（适配器） → `aquila.domain`（抽象）。
 
 ## 接入真实翻译 API
 

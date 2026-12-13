@@ -3,7 +3,7 @@ Cloud translator - supports multiple cloud translation APIs
 豆包/阿里云/百度翻译
 """
 from typing import AsyncGenerator
-from .base import BaseTranslator
+from aquila.domain import BaseTranslator
 import asyncio
 import httpx
 

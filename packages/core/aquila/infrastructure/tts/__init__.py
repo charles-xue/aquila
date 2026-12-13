@@ -1,33 +1,11 @@
 """
-TTS module - Multiple TTS providers support
+TTS module - Multiple TTS providers support (infrastructure layer)
 """
-from abc import ABC, abstractmethod
 from typing import Optional
 import asyncio
 import base64
 
-
-class BaseTTS(ABC):
-    """TTS base class"""
-
-    @abstractmethod
-    async def synthesize(self, text: str, voice: str = "default") -> bytes:
-        """
-        Synthesize speech from text
-        
-        Args:
-            text: Text to synthesize
-            voice: Voice ID
-        
-        Returns:
-            Audio data ( WAV format)
-        """
-        pass
-
-    @abstractmethod
-    async def get_voices(self) -> list:
-        """Get available voices"""
-        pass
+from aquila.domain import BaseTTS
 
 
 class WebSpeechTTS(BaseTTS):

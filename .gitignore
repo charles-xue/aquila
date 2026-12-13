@@ -10,6 +10,10 @@ venv/
 .env.local
 *.key
 
+# Runtime data (keep the directory, ignore contents)
+data/*
+!data/.gitkeep
+
 # IDE / OS
 .vscode/
 .idea/

@@ -3,7 +3,7 @@ Offline translator - uses local translation models
 Argos Translate (OpenNMT-based)
 """
 from typing import AsyncGenerator
-from .base import BaseTranslator
+from aquila.domain import BaseTranslator
 import asyncio
 
 
