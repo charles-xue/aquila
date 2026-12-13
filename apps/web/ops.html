@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aquila 翻译运营</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 980px; color: #222; }
+    h1 { font-size: 1.4rem; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    .card h3 { margin-top: 0; font-size: 1.05rem; }
+    input, button, select, textarea { padding: .4rem .6rem; margin: .2rem; font-family: inherit; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+    button.ghost { background: #eef2f7; color: #333; }
+    textarea { width: 100%; box-sizing: border-box; }
+    .out { background: #f6f8fa; border-radius: 4px; padding: .6rem; min-height: 2rem; font-family: monospace; white-space: pre-wrap; max-height: 320px; overflow: auto; }
+    .tag { font-size: .78rem; color: #666; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+    th, td { border: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>翻译运营 <span class="tag">质量回归基线 · 会话阅读导出 · 行动项状态机 · 多语逐句对照</span></h1>
+  <p><a href="/">← 返回主界面</a></p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>① 质量回归基线</h3>
+      <p class="tag">先存基线，再对比当前分数，标出退化用例（下降超容差）</p>
+      <textarea id="baseScores" rows="2">{"c1":0.8,"c2":0.6,"c3":0.9}</textarea>
+      <button class="ghost" onclick="call('setBase')">存为基线</button>
+      <textarea id="curScores" rows="2">{"c1":0.7,"c2":0.6,"c3":0.95}</textarea>
+      <button onclick="call('regress')">对比回归</button>
+    </div>
+
+    <div class="card">
+      <h3>② 会话阅读导出</h3>
+      <p class="tag">把会话轮次转成逐句双语表，导出 JSONL / CSV（非全量备份）</p>
+      <textarea id="turns" rows="4">[{"speaker":"A","source":"你好","translation":"Hello","ts":"00:01"},{"speaker":"B","source":"再见","translation":"Bye","ts":"00:05"}]</textarea>
+      <button onclick="call('exportConv')">导出</button>
+    </div>
+
+    <div class="card">
+      <h3>③ 行动项状态机</h3>
+      <p class="tag">待办按 open → in_progress → done 流转，非法流转被拒绝</p>
+      <select id="curStatus"><option>open</option><option>in_progress</option><option>done</option><option>cancelled</option></select>
+      <select id="action"><option>in_progress</option><option>done</option><option>open</option><option>cancelled</option></select>
+      <button onclick="call('transition')">流转</button>
+      <textarea id="boardItems" rows="3">[{"id":"t1","status":"open","text":"发会议纪要"},{"id":"t2","status":"done","text":"确认预算"}]</textarea>
+      <button class="ghost" onclick="call('board')">看板分组</button>
+    </div>
+
+    <div class="card">
+      <h3>④ 多语逐句对照</h3>
+      <p class="tag">一句原文对齐多语种译文，标出缺失语种与覆盖率</p>
+      <textarea id="segments" rows="4">[{"source":"你好","translations":{"en":"Hello","ja":"こんにちは"}},{"source":"谢谢","translations":{"en":"Thanks"}}]</textarea>
+      <input id="langs" value="en,ja,ko" style="width:95%" />
+      <button onclick="call('align')">对齐</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>结果</h3>
+    <div class="out" id="output">等待操作…</div>
+  </div>
+
+  <script>
+    const val = id => document.getElementById(id).value;
+    const show = obj => { document.getElementById('output').textContent = JSON.stringify(obj, null, 2); };
+    async function request(path, body) {
+      const res = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+      return res.json();
+    }
+    let currentBaseline = {};
+    async function call(op) {
+      try {
+        if (op === 'setBase') {
+          const r = await request('/ops/baseline', {scores: JSON.parse(val('baseScores'))});
+          currentBaseline = r; show(r);
+        } else if (op === 'regress') {
+          show(await request('/ops/regression', {baseline: currentBaseline, current: JSON.parse(val('curScores'))}));
+        } else if (op === 'exportConv') {
+          show(await request('/ops/export-conversation', {turns: JSON.parse(val('turns'))}));
+        } else if (op === 'transition') {
+          show(await request('/ops/transition', {current: val('curStatus'), action: val('action')}));
+        } else if (op === 'board') {
+          show(await request('/ops/board', {items: JSON.parse(val('boardItems'))}));
+        } else if (op === 'align') {
+          show(await request('/ops/alignment', {segments: JSON.parse(val('segments')), languages: val('langs').split(',').map(s=>s.trim()).filter(Boolean)}));
+        }
+      } catch (e) { show({error: String(e)}); }
+    }
+  </script>
+</body>
+</html>

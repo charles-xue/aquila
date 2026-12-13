@@ -66,6 +66,7 @@ from aquila_api.meeting_router import router as meeting_router
 from aquila_api.voice import router as voice_router
 from aquila_api.lab_router import router as lab_router
 from aquila_api.quality_router import router as quality_router
+from aquila_api.ops_router import router as ops_router
 app.include_router(stream_router)
 app.include_router(wake_router)
 app.include_router(device_intent_router)
@@ -73,6 +74,7 @@ app.include_router(meeting_router)
 app.include_router(voice_router)
 app.include_router(lab_router)
 app.include_router(quality_router)
+app.include_router(ops_router)
 
 # Optional server-side ASR (faster-whisper, lazily loaded; "none" by default).
 from aquila.infrastructure.asr import ASRManager
@@ -227,6 +229,20 @@ async def voice_lab():
     return HTMLResponse((WEB_DIR / "voice-lab.html").read_text(encoding="utf-8"))
 
 
+# Standalone lab pages linked from index.html tabs. Whitelist only known files
+# so this never becomes an arbitrary-file-read endpoint.
+_LAB_PAGES = {
+    "stream-lab", "wake-lab", "device-intent-lab", "lab", "meetings", "voice-lab",
+}
+
+
+@app.get("/{page}.html")
+async def lab_page_html(page: str):
+    if page not in _LAB_PAGES:
+        raise HTTPException(status_code=404, detail="unknown lab page")
+    return HTMLResponse((WEB_DIR / f"{page}.html").read_text(encoding="utf-8"))
+
+
 @app.get("/health")
 async def health():
     """Liveness/readiness probe with a snapshot of runtime capabilities.
@@ -262,9 +278,11 @@ async def offline_init(background: bool = True):
 @app.get("/cache/stats")
 async def cache_stats():
     """Translation cache snapshot for both translators."""
+    tts_cache = tts_manager.cache.stats() if tts_manager.cache is not None else None
     return {
         "cloud": {"size": len(cloud_translator.cache), "capacity": _CACHE_SIZE},
         "offline": {"size": len(offline_translator.cache), "capacity": _CACHE_SIZE},
+        "tts": tts_cache,
     }
 
 
@@ -273,6 +291,8 @@ async def cache_clear():
     """Clear both translation caches (e.g. after upstream changes)."""
     await cloud_translator.cache.clear()
     await offline_translator.cache.clear()
+    if tts_manager.cache is not None:
+        await tts_manager.cache.clear()
     return {"ok": True}
 
 
@@ -787,8 +807,9 @@ async def synthesize_speech(request: TTSRequest):
         raise HTTPException(status_code=400, detail=f"unknown TTS provider: {request.provider}")
 
     tts_started = time.perf_counter()
+    cache_status = "bypass"
     try:
-        audio_data = await tts_manager.synthesize(
+        audio_data, cache_status = await tts_manager.synthesize_with_status(
             request.text,
             request.voice,
             request.credentials,
@@ -816,6 +837,7 @@ async def synthesize_speech(request: TTSRequest):
     return Response(
         content=audio_data,
         media_type=tts_manager.content_type_for(request.provider),
+        headers={"X-TTS-Cache": cache_status},
     )
 
 
