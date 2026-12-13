@@ -13,10 +13,12 @@ All cloud adapters take credentials per-request; TTSManager never mutates
 shared global provider state, so concurrent requests cannot pollute each other.
 """
 import base64
+import inspect
 import logging
 from urllib.parse import urlparse
 
 from aquila.domain import BaseTTS, escape_xml_text, infer_lang_from_voice
+from aquila.domain.prosody import Prosody
 from .edge import EdgeTTS
 
 logger = logging.getLogger(__name__)
@@ -345,13 +347,24 @@ class TTSManager:
 
     async def synthesize(self, text: str, voice: str = "default",
                          credentials: dict = None,
-                         provider_name: str = None) -> bytes:
-        """Synthesize via the explicitly named provider; no global mutation."""
+                         provider_name: str = None,
+                         prosody: Prosody = None) -> bytes:
+        """Synthesize via the explicitly named provider; no global mutation.
+
+        ``prosody`` (rate/volume/pitch) is only forwarded to providers whose
+        synthesize() accepts it (currently Edge), so legacy cloud providers
+        keep working unchanged.
+        """
         name = provider_name or self.current_provider
         provider = self._build_provider(name, credentials)
-        if provider:
-            return await provider.synthesize(text, voice)
-        return b""
+        if not provider:
+            return b""
+        accepts_prosody = "prosody" in inspect.signature(
+            provider.synthesize
+        ).parameters
+        if accepts_prosody:
+            return await provider.synthesize(text, voice, prosody=prosody)
+        return await provider.synthesize(text, voice)
 
     async def get_voices(self, provider_name: str = None) -> list:
         name = provider_name or self.current_provider

@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
+from aquila.domain.prosody import Prosody
 from aquila.infrastructure.translators import CloudTranslator, OfflineTranslator
 from aquila.infrastructure.translators.resilient import ResilientTranslator, TranslationCache
 from aquila.infrastructure.tts import tts_manager
@@ -36,6 +37,10 @@ class TTSRequest(BaseModel):
     provider: str = "webspeech"
     voice: str = "default"
     credentials: dict = {}
+    # Optional speech prosody: {"rate": 10, "volume": 0, "pitch": -20}
+    # rate/volume are percent (-100..100), pitch is hertz (-400..400).
+    # Clamped in the domain layer; unsupported providers simply ignore it.
+    prosody: dict = {}
 
 
 app = FastAPI(title="实时翻译后端")
@@ -436,6 +441,7 @@ async def synthesize_speech(request: TTSRequest):
             request.voice,
             request.credentials,
             provider_name=request.provider,
+            prosody=Prosody.from_request(request.prosody),
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"TTS synthesis failed: {e}")

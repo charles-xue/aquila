@@ -397,6 +397,14 @@
                 </select>
             </div>
 
+            <!-- Speech rate (prosody) -->
+            <div class="control-group" id="ttsRateGroup">
+                <label>⚡ 语速: <span id="rateValue">正常</span></label>
+                <input type="range" id="ttsRate" min="-50" max="50" step="10" value="0"
+                       oninput="updateRateLabel()"
+                       style="width:100%; accent-color:var(--accent, #4f9)">
+            </div>
+
             <!-- Cloud TTS Credentials (shown per provider) -->
             <div class="control-group" id="ttsCredentials" style="display:none; flex-direction:column; gap:6px">
                 <div class="cred-fields" id="cred-volcengine" style="display:none; flex-direction:column; gap:6px">
@@ -889,10 +897,20 @@
             messages.scrollTop = messages.scrollHeight;
         }
 
+        // Map the rate slider (-50..50 percent) to a human label.
+        function updateRateLabel() {
+            const v = parseInt(document.getElementById('ttsRate').value, 10) || 0;
+            const el = document.getElementById('rateValue');
+            if (!el) return;
+            if (v === 0) el.textContent = '正常';
+            else el.textContent = (v > 0 ? '+' : '') + v + '%';
+        }
+
         // Text to Speech
         async function speakText(text) {
             const provider = document.getElementById('ttsProvider').value;
             const voice = document.getElementById('voiceSelect').value;
+            const ratePct = parseInt(document.getElementById('ttsRate').value, 10) || 0;
             
             if (!text) return;
 
@@ -903,7 +921,8 @@
                 
                 const utterance = new SpeechSynthesisUtterance(text);
                 utterance.lang = document.getElementById('targetLang').value;
-                utterance.rate = 1.0;
+                // ratePct is -50..50 percent -> Web Speech expects a multiplier.
+                utterance.rate = Math.max(0.5, Math.min(2.0, 1 + ratePct / 100));
                 utterance.pitch = 1.0;
                 
                 // Try to find matching voice
@@ -924,7 +943,8 @@
                             text: text,
                             provider: provider,
                             voice: voice,
-                            credentials: collectTTSCredentials(provider)
+                            credentials: collectTTSCredentials(provider),
+                            prosody: {rate: ratePct, volume: 0, pitch: 0}
                         })
                     });
 

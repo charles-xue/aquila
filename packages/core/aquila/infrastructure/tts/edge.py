@@ -11,6 +11,7 @@ Returns MP3 bytes (audio/mpeg).
 from typing import List
 
 from aquila.domain import BaseTTS
+from aquila.domain.prosody import Prosody, DEFAULT_PROSODY
 
 # Curated, verified voice ids (subset of Sirius's tested catalogue).
 EDGE_VOICES: List[dict] = [
@@ -48,15 +49,17 @@ class EdgeTTS(BaseTTS):
             self._communicate_cls = edge_tts.Communicate
         return self._communicate_cls
 
-    async def synthesize(self, text: str, voice: str = "default") -> bytes:
+    async def synthesize(self, text: str, voice: str = "default",
+                         prosody: Prosody = None) -> bytes:
         if not text or not text.strip():
             return b""
         if not voice or voice == "default":
             voice = _DEFAULT_VOICE
+        prosody = prosody or DEFAULT_PROSODY
 
         Communicate = self._load()
         # The library accepts "+0%" / "-10%" style rate & pitch overrides.
-        comm = Communicate(text, voice)
+        comm = Communicate(text, voice, **prosody.to_edge_kwargs())
         audio = bytearray()
         async for chunk in comm.stream():
             if chunk.get("type") == "audio":
