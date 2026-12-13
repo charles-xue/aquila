@@ -145,6 +145,9 @@ function connectVoice() {
       setConnected(true);
       setStatus("已连接 · " + sessionId);
       const caps = ["PCM16 VAD", "客户端 STT", "可打断"];
+      if (msg.features && msg.features.server_asr) {
+        caps.push("服务端 ASR (" + (msg.features.asr_engine || "engine") + ")");
+      }
       if (msg.features && msg.features.chat) caps.push("对话模式");
       log("能力协商: " + caps.join(" / "));
     } else if (msg.type === "vad") {
@@ -152,7 +155,7 @@ function connectVoice() {
         ? `VAD 开始 @ ${msg.timestamp}s`
         : `VAD 成句 ${msg.duration_ms}ms · ${msg.audio_bytes} bytes`);
     } else if (msg.type === "stt") {
-      log("识别: " + msg.text);
+      log((msg.source === "server_asr" ? "服务端识别" : "客户端识别") + ": " + msg.text);
     } else if (msg.type === "tts" && msg.state === "sentence_start") {
       const isChat = msg.meta && msg.meta.route === "chat";
       const engine = isChat ? ` · ${msg.meta.engine || "local"}` : "";

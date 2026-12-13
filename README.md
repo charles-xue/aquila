@@ -115,13 +115,24 @@ pip install -r requirements.txt
 - `WS /ws/voice`：首帧 `hello` 协商音频参数，随后复用 JSON 控制帧与 PCM16 二进制音频帧。
 - `listen start/detect/stop`：开始监听、唤醒打断、停止监听；`abort` 取消当前翻译/播报。
 - PCM16 单声道（8–48kHz）服务端 VAD：输出语音开始/成句事件，静音仅保留有界预滚缓冲。
-- 客户端提交 `stt` 最终文本后，按 `config.mode` 分流：
+- **音频直连（设备无需本地识别）**：`hello.features.server_asr=true` 时，成句音频会自动重采样到 16 kHz 并送服务端 ASR，返回带 `source=server_asr` 与识别元数据的 `stt` 帧，再进入下面的业务分流。ESP32 这类没有 Web Speech 的终端只需持续推音频帧。未启用 ASR 或 `hello.config.server_asr=false` 时回退到客户端 `stt` 帧。
+- 识别文本就绪后，按 `config.mode` 分流：
   - `cloud` / `offline`：复用术语表和翻译管线，`ASR → MT → TTS`，不让 LLM 进入关键链路；
   - `chat`：`ASR → 小型 LLM → TTS`，复用豆包 OpenAI 兼容配置（默认小模型 `doubao-lite-32k`），带每会话短上下文（最近 4 轮 / 1200 字符上限）与口语化短回答。未配密钥时明确返回 `engine=local` 的本地演示回复，绝不冒充 LLM。
 - 返回的 `tts.sentence_start` 带 `meta.route`（chat/translate）与 chat 的 `engine`/`model`/`latency_ms`。
 - 每轮带 `generation`，新监听或打断后，迟到的旧翻译/回复结果不会继续播报；切换模式会清空对话短上下文。
 
-当前边界：尚未接入服务端 ASR、Opus 编解码和服务端流式 TTS；实验室使用浏览器 Web Speech 与 speechSynthesis，真实麦克风需在系统 Chrome 授权。无麦克风时可用页面内置 PCM 测试音频和手动 STT 验证协议。对话模式默认走小模型；若需更快/更省，可用 `AQUILA_DIALOGUE_MODEL` 单独指定。
+当前边界：服务端 ASR 提供可插拔端口与 REST 接口，**默认未启用**（`engine=none`）；装好 `faster-whisper` 并设 `AQUILA_ASR_ENGINE=faster-whisper` 后，`/ws/voice` 即自动启用音频直连，首次转录会下载模型。Opus 编解码与服务端流式 TTS 尚未接入；实验室使用浏览器 Web Speech 与 speechSynthesis，真实麦克风需在系统 Chrome 授权。无麦克风时可用页面内置 PCM 测试音频和手动 STT 验证协议；若服务端 ASR 已启用，内置 PCM 音频会直接触发识别。对话模式默认走小模型；若需更快/更省，可用 `AQUILA_DIALOGUE_MODEL` 单独指定。
+
+## 质量、数据与设备实验
+
+除主页面外，首页 tab 还提供多个独立实验室页（`/stream-lab.html`、`/wake-lab.html`、`/device-intent-lab.html`、`/voice-lab.html` 等）。相关能力：
+
+- **质量回归**：内置 golden set（BLEU + 术语保留率），可对任意候选译文打分，作为发布前的翻译质量门槛。
+- **数据备份**：版本化 JSON 全量导出/导入 history、glossary、sessions；按去重键合并，重复导入无副作用。
+- **设备意图**：借鉴小智 MCP 思路，把转写文本解析成结构化设备指令（音量/灯光/空调/媒体）；**只解析、不执行**，不会驱动任何硬件。
+- **语音链路追踪**：回放一次会话的时间线，给出各阶段耗时、瓶颈阶段与打断记录。
+- **服务端 ASR（可插拔）**：`faster-whisper` 懒加载、缺依赖时明确返回能力状态，不拖垮实时翻译链路。
 
 ## 新增 API
 
@@ -145,7 +156,12 @@ pip install -r requirements.txt
 | `GET /cache/stats` · `POST /cache/clear` | 查看 / 清空翻译缓存 |
 | `GET /tts/providers` · `GET /tts/voices?provider=edge` | TTS 服务商与音色（默认 `edge`，免费免密钥） |
 | `WS /ws/conference` | 双向同传房间：首帧 `{type:join, room, name, source_lang, target_lang, mode}`，随后 `{type:text, text}` |
-| `WS /ws/voice` · `GET /voice-lab` | 小智式设备握手、PCM16 VAD、客户端 STT、可取消翻译/对话路由与设备端 TTS 控制；`mode=chat` 走小型 LLM 短上下文 |
+| `WS /ws/voice` · `GET /voice-lab` | 小智式设备握手、PCM16 VAD、服务端 ASR 音频直连（可选）/客户端 STT、可取消翻译/对话路由与设备端 TTS 控制；`mode=chat` 走小型 LLM 短上下文 |
+| `GET /quality/golden?domain=` · `POST /quality/eval` | golden set 查询与 BLEU/术语保留质量回归打分 |
+| `GET /backup/export?note=` · `POST /backup/import` | 版本化全量数据 JSON 导出 / 幂等导入 |
+| `POST /api/device-intent/parse` · `/parse-many` · `GET /catalog` | 设备控制意图解析（只解析不执行） |
+| `POST /voice-trace/analyze` · `GET /voice-trace/capability` | 语音会话时间线回放与阶段耗时/瓶颈分析 |
+| `GET /asr/capability` · `POST /asr/transcribe` | 服务端 ASR 能力查询与转录（默认未启用） |
 
 ## 安全与云端配置
 
@@ -156,6 +172,7 @@ pip install -r requirements.txt
 | `AQUILA_BAIDU_APPID` / `AQUILA_BAIDU_SECRET` | 百度翻译凭证 | 空 |
 | `AQUILA_DOUBAO_API_KEY` / `AQUILA_DOUBAO_ENDPOINT` / `AQUILA_DOUBAO_MODEL` | 豆包（火山方舟）OpenAI 兼容接口（会议纪要与 `/ws/voice` 对话模式共用） | 空 |
 | `AQUILA_DIALOGUE_MODEL` / `AQUILA_DIALOGUE_ENDPOINT` | 对话模式单独覆盖模型/端点（优先于上面），默认小模型 `doubao-lite-32k` | 空 |
+| `AQUILA_ASR_ENGINE` / `AQUILA_ASR_MODEL` | 服务端 ASR 引擎与模型；`faster-whisper` 需另装依赖，默认 `none` 不启用 | `none` / `base` |
 | `AQUILA_CACHE_SIZE` / `AQUILA_TRANSLATE_RETRIES` | 翻译缓存容量与重试次数 | `512` / `2` |
 | `AQUILA_CORS_ORIGINS` | 允许的前端来源，逗号分隔；显式 `*` 才放开所有来源 | 仅 localhost:8002 |
 | `AQUILA_API_TOKEN` | 设置后 `/translate`、`/languages`、`/tts*`、`/ws/translate` 与 `/ws/voice` 需携带令牌（`X-Aquila-Token` / Bearer / `?token=`）；静态页面保持开放 | 空（本机零配置） |

@@ -13,7 +13,34 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
+from aquila.domain.asr import BaseASR, Transcript  # noqa: E402
 from aquila_api.voice import router as voice_router  # noqa: E402
+
+
+class StubASR(BaseASR):
+    """Deterministic server ASR for protocol tests; no heavy dependency."""
+
+    name = "stub"
+
+    def __init__(self, text="转写文本", delay=0.0, fail=False, available=True):
+        self.text = text
+        self.delay = delay
+        self.fail = fail
+        self._available = available
+        self.calls: list[tuple[bytes, str]] = []
+
+    def available(self) -> bool:
+        return self._available
+
+    async def transcribe(self, audio, *, language="auto", initial_prompt=""):
+        self.calls.append((bytes(audio), language))
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        if self.fail:
+            raise RuntimeError("asr engine down")
+        return Transcript(
+            text=self.text, language="en", confidence=0.91, duration_ms=280
+        )
 
 
 def hello_message(audio_format="pcm16"):
@@ -32,7 +59,7 @@ def hello_message(audio_format="pcm16"):
 
 
 class VoiceWebSocketTests(unittest.TestCase):
-    def make_app(self, translate=None, token_validator=None, respond=None):
+    def make_app(self, translate=None, token_validator=None, respond=None, asr=None):
         async def default_translate(text, source, target, mode, context=None):
             if text == "slow":
                 await asyncio.sleep(1.0)
@@ -46,6 +73,7 @@ class VoiceWebSocketTests(unittest.TestCase):
         }
         app.state.voice_token_validator = token_validator
         app.state.voice_dialogue = respond  # None => chat capability disabled
+        app.state.asr_manager = asr  # None => server ASR capability disabled
         return app
 
     def connect(self, app, **kwargs):
@@ -218,6 +246,114 @@ class VoiceWebSocketTests(unittest.TestCase):
             # Give the cancelled task a moment; no late tts frame may appear.
             ws.send_json({"type": "ping"})
             self.assertEqual(ws.receive_json()["type"], "pong")
+
+    def speak_pcm(self, ws, tone_count=15, silence_count=45):
+        """Emit enough PCM16 frames for the server VAD to close one utterance."""
+        tone = array("h", [10000] * 320).tobytes()
+        for _ in range(tone_count):
+            ws.send_bytes(tone)
+        for _ in range(silence_count):
+            ws.send_bytes(bytes(640))
+
+    def test_server_asr_streams_audio_into_translation(self):
+        asr = StubASR(text="hello there")
+        with self.connect(self.make_app(asr=asr)) as ws:
+            ws.send_json(hello_message())
+            reply = ws.receive_json()
+            self.assertTrue(reply["features"]["server_asr"])
+            self.assertEqual(reply["features"]["asr_engine"], "stub")
+
+            ws.send_json({"type": "listen", "state": "start"})
+            self.assertEqual(ws.receive_json()["state"], "start")
+            self.speak_pcm(ws)
+            self.assertEqual(ws.receive_json()["state"], "start")  # vad start
+            self.assertEqual(ws.receive_json()["state"], "stop")   # vad stop
+            stt = ws.receive_json()
+            self.assertEqual(stt["type"], "stt")
+            self.assertEqual(stt["source"], "server_asr")
+            self.assertEqual(stt["text"], "hello there")
+            self.assertEqual(stt["asr"]["engine"], "stub")
+            self.assertEqual(stt["asr"]["confidence"], 0.91)
+            self.assertEqual(ws.receive_json()["state"], "start")  # tts start
+            sentence = ws.receive_json()
+            self.assertEqual(sentence["translated"], "zh:hello there")
+            self.assertEqual(sentence["original"], "hello there")
+            self.assertEqual(sentence["meta"]["route"], "translate")
+            self.assertEqual(ws.receive_json()["state"], "stop")
+            self.assertEqual(asr.calls[0][1], "en")  # source language forwarded
+
+    def test_server_asr_can_be_disabled_for_client_stt(self):
+        asr = StubASR()
+        hello = hello_message()
+        hello["config"]["server_asr"] = False
+        with self.connect(self.make_app(asr=asr)) as ws:
+            ws.send_json(hello)
+            self.assertTrue(ws.receive_json()["features"]["server_asr"])
+            ws.send_json({"type": "config", "server_asr": False})
+            self.assertFalse(ws.receive_json()["server_asr"])
+            ws.send_json({"type": "listen", "state": "start"})
+            ws.receive_json()
+            self.speak_pcm(ws)
+            seen_stt = False
+            while True:
+                msg = ws.receive_json()
+                if msg["type"] == "stt":
+                    seen_stt = True
+                if msg["type"] == "vad" and msg["state"] == "stop":
+                    break
+            self.assertFalse(seen_stt)
+            self.assertEqual(asr.calls, [])
+
+            # Client STT remains the compatible fallback.
+            ws.send_json({"type": "listen", "state": "start"})
+            ws.receive_json()
+            ws.send_json({"type": "stt", "text": "hello"})
+            self.assertEqual(ws.receive_json()["text"], "hello")
+            ws.receive_json()
+            self.assertEqual(ws.receive_json()["translated"], "zh:hello")
+
+    def test_server_asr_failure_degrades_without_sticking(self):
+        with self.connect(self.make_app(asr=StubASR(fail=True))) as ws:
+            ws.send_json(hello_message())
+            ws.receive_json()
+            ws.send_json({"type": "listen", "state": "start"})
+            ws.receive_json()
+            self.speak_pcm(ws)
+            ws.receive_json()  # vad start
+            ws.receive_json()  # vad stop
+            err = ws.receive_json()
+            self.assertEqual((err["type"], err["error"]["code"]), ("error", "asr_failed"))
+
+            # A failed transcription must not leave the session stuck in THINKING.
+            ws.send_json({"type": "stt", "text": "hello"})
+            self.assertEqual(ws.receive_json()["text"], "hello")
+            ws.receive_json()
+            self.assertEqual(ws.receive_json()["translated"], "zh:hello")
+
+    def test_barge_in_discards_late_server_transcript(self):
+        asr = StubASR(text="too late", delay=1.0)
+        with self.connect(self.make_app(asr=asr)) as ws:
+            ws.send_json(hello_message())
+            ws.receive_json()
+            ws.send_json({"type": "listen", "state": "start"})
+            ws.receive_json()
+            self.speak_pcm(ws)
+            ws.receive_json()  # vad start
+            ws.receive_json()  # vad stop
+            ws.send_json({"type": "abort", "reason": "barge-in"})
+            self.assertEqual(ws.receive_json()["reason"], "barge-in")
+            self.assertEqual(ws.receive_json()["type"], "abort")
+            ws.send_json({"type": "ping"})
+            self.assertEqual(ws.receive_json()["type"], "pong")
+
+    def test_resample_to_16k_for_whisper(self):
+        from aquila_api.voice import resample_to_16k
+
+        source = array("h", [1000] * 8000).tobytes()
+        out = resample_to_16k(source, 8000)
+        self.assertEqual(len(out), 32000)
+        self.assertEqual(resample_to_16k(source, 16000), source)
+        self.assertEqual(resample_to_16k(b"x", 8000), b"")
 
     def test_token_authentication(self):
         app = self.make_app(token_validator=lambda token: token == "secret")

@@ -1,24 +1,34 @@
 """Xiaozhi-inspired voice device channel.
 
-JSON control messages and binary audio share one WebSocket.  The first version
-accepts PCM16 mono audio for server-side VAD and client-supplied STT text; it
-advertises these limits explicitly instead of claiming Opus/server-ASR support.
-Translation and device-local TTS reuse Aquila's existing provider pipeline.
+JSON control messages and binary audio share one WebSocket.  PCM16 mono audio
+is VAD-segmented on the server; when a server ASR engine is configured the
+buffered utterance is transcribed automatically, so a device only has to stream
+audio (no client-side Web Speech required).  Without a server ASR engine the
+device keeps sending explicit ``stt`` frames and that capability is reported as
+false during the ``hello`` handshake.  Translation / chat / device-local TTS
+reuse Aquila's existing provider pipeline; Opus is still a future codec adapter.
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import sys
 import time
 import uuid
+from array import array
 from typing import Any, Awaitable, Callable
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from aquila.domain.asr import BaseASR, Transcript
 from aquila.domain.dialogue import DialogueMemory
 from aquila.domain.pcm16_vad import BufferedUtterance, Pcm16VAD
 from aquila.domain.voice_session import VoiceSession, VoiceState
+from aquila.domain.voice_trace import (
+    VoiceTrace, STAGE_ABORT, STAGE_ERROR, STAGE_MT, STAGE_STT,
+    STAGE_TTS, STAGE_TTS_START, STAGE_TTS_STOP, STAGE_VAD_END, STAGE_VAD_START,
+)
 
 logger = logging.getLogger("aquila.voice")
 router = APIRouter()
@@ -29,6 +39,36 @@ def _short(value: object, default: str, limit: int) -> str:
     return (text or default)[:limit]
 
 
+def resample_to_16k(audio: bytes, sample_rate: int) -> bytes:
+    """Linear-interpolate PCM16 mono audio to 16 kHz, the rate Whisper expects.
+
+    A no-op at 16 kHz (the common case, so the hot path stays allocation-free).
+    Uses only ``array`` to keep the module dependency-free.
+    """
+    if sample_rate == 16000 or not audio:
+        return audio
+    samples = array("h")
+    usable = len(audio) - (len(audio) % 2)
+    if usable <= 0:
+        return b""
+    samples.frombytes(audio[:usable])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    source_count = len(samples)
+    target_count = max(1, round(source_count * 16000 / sample_rate))
+    out = array("h")
+    for i in range(target_count):
+        pos = i * source_count / target_count
+        low = int(pos)
+        high = min(low + 1, source_count - 1)
+        frac = pos - low
+        value = samples[low] * (1.0 - frac) + samples[high] * frac
+        out.append(int(max(-32768, min(32767, value))))
+    if sys.byteorder != "little":
+        out.byteswap()
+    return out.tobytes()
+
+
 async def voice_socket(
     websocket: WebSocket,
     translate: Callable[..., Awaitable[str]],
@@ -36,6 +76,8 @@ async def voice_socket(
     token_validator: Callable[[str], bool] | None = None,
     respond: Callable[..., Awaitable[tuple[str, dict]]] | None = None,
     chat_enabled: bool = False,
+    asr: BaseASR | None = None,
+    trace_sink: Callable[[str, dict], None] | None = None,
 ) -> None:
     if token_validator is not None:
         token = (
@@ -52,7 +94,8 @@ async def voice_socket(
     send_lock = asyncio.Lock()
     session_id = ""
     session: VoiceSession | None = None
-    turn: dict[str, asyncio.Task | None] = {"task": None}
+    trace: VoiceTrace | None = None
+    turn: dict[str, asyncio.Task | None] = {"task": None, "asr": None}
 
     async def send_json(payload: dict[str, Any]) -> None:
         if session_id:
@@ -64,10 +107,12 @@ async def voice_socket(
         await send_json({"type": "error", "error": {"code": code, "message": message}})
 
     def cancel_worker() -> None:
-        task = turn["task"]
-        turn["task"] = None
-        if task is not None and not task.done():
-            task.cancel()
+        # A late ASR transcript must never outlive a barge-in either.
+        for key in ("task", "asr"):
+            task = turn[key]
+            turn[key] = None
+            if task is not None and not task.done():
+                task.cancel()
 
     try:
         first = await asyncio.wait_for(websocket.receive(), timeout=10.0)
@@ -109,8 +154,21 @@ async def voice_socket(
 
         session_id = uuid.uuid4().hex[:16]
         session = VoiceSession(session_id)
+        if trace_sink is not None:
+            trace = VoiceTrace(session_id)
         vad = Pcm16VAD(sample_rate=sample_rate)
         initial = hello.get("config") or {}
+
+        def asr_ready() -> bool:
+            if asr is None:
+                return False
+            try:
+                return bool(asr.available())
+            except Exception:  # noqa: BLE001 - never break handshake on probe error
+                logger.warning("ASR capability probe failed", exc_info=True)
+                return False
+
+        server_asr_ready = asr_ready()
         cfg = {
             "source_lang": _short(initial.get("source_lang"), "en", 32),
             "target_lang": _short(initial.get("target_lang"), "zh", 32),
@@ -118,6 +176,9 @@ async def voice_socket(
             "voice": _short(initial.get("voice"), "default", 64),
             "context": initial.get("context"),
             "persona": _short(initial.get("persona"), "", 200),
+            # Devices may explicitly opt out and keep sending client STT frames.
+            "server_asr": server_asr_ready
+            and str(initial.get("server_asr", "true")).lower() not in ("false", "0", "no"),
         }
         # chat mode is only valid when the app wired a dialogue responder.
         if cfg["mode"] == "chat" and respond is None:
@@ -139,7 +200,8 @@ async def voice_socket(
             "features": {
                 "pcm16_vad": True,
                 "client_stt": True,
-                "server_asr": False,
+                "server_asr": server_asr_ready,
+                "asr_engine": asr.name if server_asr_ready and asr is not None else "",
                 "opus": False,
                 "barge_in": True,
                 "device_local_tts": True,
@@ -150,6 +212,8 @@ async def voice_socket(
         })
 
         async def emit_utterance(utterance: BufferedUtterance) -> None:
+            if trace is not None:
+                trace.event(STAGE_VAD_END, generation=session.generation)
             await send_json({
                 "type": "vad",
                 "state": "stop",
@@ -183,6 +247,9 @@ async def voice_socket(
                 if not session.start_speaking(generation):
                     return
                 latency = round((time.perf_counter() - started) * 1000, 1)
+                if trace is not None:
+                    trace.event(STAGE_MT, generation=generation, latency_ms=latency)
+                    trace.event(STAGE_TTS_START, generation=generation)
                 await send_json({
                     "type": "tts", "state": "start", "generation": generation,
                     "provider": "device-local", "voice": cfg["voice"],
@@ -202,17 +269,77 @@ async def voice_socket(
                     "type": "tts", "state": "stop", "reason": "eos",
                     "generation": generation,
                 })
+                if trace is not None:
+                    trace.event(STAGE_TTS_STOP, generation=generation)
                 session.finish(generation)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 logger.exception("Voice turn failed")
+                if trace is not None:
+                    trace.event(STAGE_ERROR, generation=generation, code="translation_failed")
                 if session.is_current(generation):
                     await send_error("translation_failed", str(exc))
                     session.finish(generation)
             finally:
                 if turn["task"] is asyncio.current_task():
                     turn["task"] = None
+
+        async def asr_turn(utterance: BufferedUtterance, generation: int) -> None:
+            """Transcribe one buffered utterance, then feed the shared turn router."""
+            try:
+                if not session.is_current(generation) or asr is None:
+                    return
+                audio = resample_to_16k(utterance.audio, sample_rate)
+                language = cfg["source_lang"]
+                transcript: Transcript = await asr.transcribe(
+                    audio,
+                    language="auto" if language in ("auto", "") else language,
+                )
+                # A barge-in during a slow transcription makes this result stale.
+                if not session.is_current(generation):
+                    return
+                text = (transcript.text or "").strip()[:5000]
+                if not text:
+                    if trace is not None:
+                        trace.event(STAGE_ERROR, generation=generation, code="asr_empty")
+                    await send_error("asr_empty", "Server ASR returned no text")
+                    session.finish(generation)
+                    return
+                if trace is not None:
+                    trace.event(STAGE_STT, generation=generation, chars=len(text))
+                await send_json({
+                    "type": "stt", "text": text, "final": True,
+                    "source": "server_asr", "generation": generation,
+                    "asr": {
+                        "engine": asr.name,
+                        "language": transcript.language,
+                        "confidence": round(transcript.confidence, 4),
+                        "duration_ms": round(transcript.duration_ms, 1),
+                    },
+                })
+                await run_turn(text, generation)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.exception("Server ASR turn failed")
+                if session.is_current(generation):
+                    await send_error("asr_failed", str(exc))
+                    session.finish(generation)
+            finally:
+                if turn["asr"] is asyncio.current_task():
+                    turn["asr"] = None
+
+        async def handle_utterance(utterance: BufferedUtterance) -> None:
+            await emit_utterance(utterance)
+            if not (cfg["server_asr"] and server_asr_ready and asr is not None):
+                return  # client-STT mode: device sends an explicit stt frame
+            generation = session.begin_processing()
+            if generation is None:
+                return
+            if turn["asr"] is not None and not turn["asr"].done():
+                turn["asr"].cancel()
+            turn["asr"] = asyncio.create_task(asr_turn(utterance, generation))
 
         while True:
             incoming = await websocket.receive()
@@ -225,13 +352,15 @@ async def voice_socket(
                     was_speaking = vad.speaking
                     result = vad.feed(incoming["bytes"])
                     if not was_speaking and result.speaking:
+                        if trace is not None:
+                            trace.event(STAGE_VAD_START, generation=session.generation)
                         await send_json({
                             "type": "vad", "state": "start",
                             "timestamp": round(result.timestamp, 3),
                             "generation": session.generation,
                         })
                     if result.utterance is not None:
-                        await emit_utterance(result.utterance)
+                        await handle_utterance(result.utterance)
                 except ValueError as exc:
                     await send_error("invalid_audio", str(exc))
                 continue
@@ -264,7 +393,7 @@ async def voice_socket(
             elif kind == "listen" and msg.get("state") == "stop":
                 tail = vad.close()
                 if tail is not None:
-                    await emit_utterance(tail)
+                    await handle_utterance(tail)
                 session.stop_listening()
                 vad.reset()
                 await send_json({
@@ -273,6 +402,9 @@ async def voice_socket(
             elif kind == "abort":
                 cancel_worker()
                 generation = session.abort()
+                if trace is not None:
+                    trace.event(STAGE_ABORT, generation=generation,
+                                reason=_short(msg.get("reason"), "aborted", 64))
                 vad.reset()
                 await send_json({
                     "type": "tts", "state": "stop",
@@ -292,6 +424,8 @@ async def voice_socket(
                 if generation is None:
                     await send_error("busy", "Send listen/start or abort before a new STT turn")
                     continue
+                if trace is not None:
+                    trace.event(STAGE_STT, generation=generation, chars=len(text))
                 await send_json({
                     "type": "stt", "text": text, "final": True, "generation": generation,
                 })
@@ -317,10 +451,13 @@ async def voice_socket(
                     cfg["mode"] = mode
                 if "context" in msg:
                     cfg["context"] = msg["context"]
+                if "server_asr" in msg and server_asr_ready:
+                    cfg["server_asr"] = str(msg["server_asr"]).lower() not in ("false", "0", "no")
                 await send_json({
                     "type": "config", "state": "ok",
                     "source_lang": cfg["source_lang"], "target_lang": cfg["target_lang"],
                     "mode": cfg["mode"], "voice": cfg["voice"], "persona": cfg["persona"],
+                    "server_asr": cfg["server_asr"],
                 })
             elif kind == "ping":
                 await send_json({"type": "pong", "time": time.time()})
@@ -345,6 +482,11 @@ async def voice_socket(
             pass
     finally:
         cancel_worker()
+        if trace is not None and trace_sink is not None and trace.events:
+            try:
+                trace_sink(session_id, trace.report())
+            except Exception:  # noqa: BLE001 - tracing must never break the socket
+                logger.warning("Failed to persist voice trace", exc_info=True)
         if session is not None:
             session.close()
 
@@ -359,7 +501,9 @@ async def voice_endpoint(websocket: WebSocket) -> None:
         getattr(websocket.app.state, "voice_token_validator", None),
         respond=respond,
         chat_enabled=respond is not None,
+        asr=getattr(websocket.app.state, "asr_manager", None),
+        trace_sink=getattr(websocket.app.state, "trace_sink", None),
     )
 
 
-__all__ = ["router", "voice_socket"]
+__all__ = ["router", "voice_socket", "resample_to_16k"]
