@@ -38,7 +38,10 @@
 ## 从新竞品落地到自研代码（忒修斯式更新）
 
 - 参考 HF speech-to-speech 的误打断恢复 → `aquila.domain.false_interruption`：纯逻辑判定，CJK/拉丁文打断词数统计，`min_interruption_words` 门槛 + 超时兜底；不改变现有「真打断即 abort」默认行为
-- 参考 Luna 的字幕抗闪烁 + Hy-SimulMT 的延迟/质量权衡 → 复用已有 `stable_prefix`（LocalAgreement）与 `quality_eval`，不重复实现
-- 参考 speech-relay 的 fan-out 与 SenseVoice 的 OpenAI 兼容 ASR 接口 → 现有 `/ws/conference` 多语言房间与 `ASRManager` 已覆盖，保持架构不变
+- 参考 Luna 的字幕抗闪烁 → 复用已有 `stable_prefix`（LocalAgreement）与 `transcript_cleanup`（循环折叠），不重复实现
+- 参考 speech-relay 的 WER/CER 评测 → `aquila.domain.asr_metrics`：NFKC 归一化、中英混合分词（CJK 按字）、Levenshtein 含 S/D/I 计数、单条+语料级微平均、零依赖。补齐 `quality_eval`（只有 BLEU、面向翻译）在 ASR 侧的缺口
+- 参考 Hy-SimulMT 的 StreamLAAL 延迟/质量权衡概念 → `aquila.domain.stream_lag`：AL / LAAL / 时间域 Stream-LA，配合 `wait_k` 决策做数值化延迟对比（自洽轻量实现，非论文 bit-exact 复现）
+- 参考 speech-relay 的一流多语言 fan-out → `aquila.domain.fanout`：一条转写并发扇出到 N 个目标语言，注入 sync/async translate、失败隔离、并效率统计；`/ws/conference` 的双人房间是其特例
+- 参考 SenseVoice 的 OpenAI 兼容 ASR → 现有 `ASRManager` + `/asr/transcribe` 已覆盖可插拔端口，保持架构不变
 
 自研代码放 `packages/core/aquila/`；上游代码永不修改。
