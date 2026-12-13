@@ -39,6 +39,20 @@ def _short(value: object, default: str, limit: int) -> str:
     return (text or default)[:limit]
 
 
+def _provider_name(provider: Any | None) -> str:
+    """Read a provider's name whether it exposes an attr or capability()."""
+    if provider is None:
+        return ""
+    name = getattr(provider, "name", "")
+    if name:
+        return str(name)
+    try:
+        cap = provider.capability()
+        return str(cap.get("name") or "")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def resample_to_16k(audio: bytes, sample_rate: int) -> bytes:
     """Linear-interpolate PCM16 mono audio to 16 kHz, the rate Whisper expects.
 
@@ -78,6 +92,8 @@ async def voice_socket(
     chat_enabled: bool = False,
     asr: BaseASR | None = None,
     trace_sink: Callable[[str, dict], None] | None = None,
+    opus: Any | None = None,
+    stream_tts: Any | None = None,
 ) -> None:
     if token_validator is not None:
         token = (
@@ -105,6 +121,12 @@ async def voice_socket(
 
     async def send_error(code: str, message: str) -> None:
         await send_json({"type": "error", "error": {"code": code, "message": message}})
+
+    def audio_frame(generation: int, seq: int, chunk: bytes) -> bytes:
+        """Frame server-synthesised audio: 'ATTS' + generation + seq + payload."""
+        gen = generation & 0xFFFF
+        seq = seq & 0xFFFF
+        return b"ATTS" + gen.to_bytes(2, "big") + seq.to_bytes(2, "big") + chunk
 
     def cancel_worker() -> None:
         # A late ASR transcript must never outlive a barge-in either.
@@ -139,15 +161,30 @@ async def voice_socket(
             frame_duration = int(requested.get("frame_duration", 20))
         except (TypeError, ValueError):
             sample_rate, channels, frame_duration = 0, 0, 0
-        if (
-            audio_format != "pcm16"
-            or channels != 1
-            or not 8000 <= sample_rate <= 48000
-            or not 10 <= frame_duration <= 1000
-        ):
+        if channels != 1 or not 8000 <= sample_rate <= 48000 or not 10 <= frame_duration <= 1000:
             await send_error(
                 "unsupported_audio",
-                "This build accepts PCM16 mono, 8-48 kHz; Opus requires a later codec adapter",
+                "Mono audio, 8-48 kHz and 10-1000 ms frames are required",
+            )
+            await websocket.close(code=1003)
+            return
+        opus_ready = False
+        if audio_format == "opus":
+            try:
+                opus_ready = bool(opus is not None and opus.available)
+            except Exception:  # noqa: BLE001
+                opus_ready = False
+            if not opus_ready:
+                await send_error(
+                    "unsupported_audio",
+                    "Opus requested but no Opus engine is available; use pcm16",
+                )
+                await websocket.close(code=1003)
+                return
+        elif audio_format != "pcm16":
+            await send_error(
+                "unsupported_audio",
+                "Only pcm16 and opus audio formats are supported",
             )
             await websocket.close(code=1003)
             return
@@ -163,10 +200,26 @@ async def voice_socket(
             if asr is None:
                 return False
             try:
-                return bool(asr.available())
+                # Stubs expose available(); the real ASRManager exposes capability().
+                probe = getattr(asr, "available", None)
+                if callable(probe):
+                    return bool(probe())
+                cap = asr.capability()
+                return bool(cap.get("available"))
             except Exception:  # noqa: BLE001 - never break handshake on probe error
                 logger.warning("ASR capability probe failed", exc_info=True)
                 return False
+
+        def asr_name() -> str:
+            if asr is None:
+                return ""
+            try:
+                probe = getattr(asr, "capability", None)
+                if callable(probe):
+                    return str(probe().get("name") or "")
+                return str(getattr(asr, "name", ""))
+            except Exception:  # noqa: BLE001
+                return ""
 
         server_asr_ready = asr_ready()
         cfg = {
@@ -179,7 +232,17 @@ async def voice_socket(
             # Devices may explicitly opt out and keep sending client STT frames.
             "server_asr": server_asr_ready
             and str(initial.get("server_asr", "true")).lower() not in ("false", "0", "no"),
+            # 'device' keeps the zero-bandwidth instruction path (default);
+            # 'server' streams synthesised MP3 chunks back over binary frames.
+            "tts_delivery": _short(initial.get("tts_delivery"), "device", 16),
         }
+        stream_ready = bool(
+            stream_tts is not None
+            and cfg["tts_delivery"] == "server"
+            and stream_tts.available()
+        )
+        if cfg["tts_delivery"] not in ("device", "server"):
+            cfg["tts_delivery"] = "device"
         # chat mode is only valid when the app wired a dialogue responder.
         if cfg["mode"] == "chat" and respond is None:
             cfg["mode"] = "cloud"
@@ -192,7 +255,7 @@ async def voice_socket(
             "transport": "websocket",
             "version": 1,
             "audio_params": {
-                "format": "pcm16",
+                "format": "opus" if opus_ready else "pcm16",
                 "sample_rate": sample_rate,
                 "channels": 1,
                 "frame_duration": frame_duration,
@@ -201,8 +264,11 @@ async def voice_socket(
                 "pcm16_vad": True,
                 "client_stt": True,
                 "server_asr": server_asr_ready,
-                "asr_engine": asr.name if server_asr_ready and asr is not None else "",
-                "opus": False,
+                "asr_engine": asr_name() if server_asr_ready else "",
+                "opus": opus_ready,
+                "opus_engine": _provider_name(opus) if opus_ready and opus is not None else "",
+                "server_stream_tts": stream_ready,
+                "tts_delivery": cfg["tts_delivery"],
                 "barge_in": True,
                 "device_local_tts": True,
                 "chat": chat_enabled,
@@ -250,25 +316,71 @@ async def voice_socket(
                 if trace is not None:
                     trace.event(STAGE_MT, generation=generation, latency_ms=latency)
                     trace.event(STAGE_TTS_START, generation=generation)
-                await send_json({
-                    "type": "tts", "state": "start", "generation": generation,
-                    "provider": "device-local", "voice": cfg["voice"],
-                })
-                await send_json({
-                    "type": "tts",
-                    "state": "sentence_start",
-                    "generation": generation,
-                    "text": spoken,
-                    "original": text,
-                    "translated": spoken,
-                    "latency_ms": latency,
-                    "tts": tts_resolve(spoken, cfg["voice"]),
-                    "meta": route_meta,
-                })
-                await send_json({
-                    "type": "tts", "state": "stop", "reason": "eos",
-                    "generation": generation,
-                })
+                if stream_ready:
+                    # Server streams synthesised MP3 chunks back to the device.
+                    # A barge-in cancels this task and bumps generation, so a
+                    # late chunk can never be pushed after the user interrupts.
+                    await send_json({
+                        "type": "tts", "state": "start", "generation": generation,
+                        "provider": stream_tts.name, "voice": cfg["voice"],
+                        "delivery": "server",
+                    })
+                    seq = 0
+                    total = 0
+                    first = True
+                    async for chunk in stream_tts.stream(spoken, cfg["voice"]):
+                        if not session.is_current(generation) or not chunk:
+                            return
+                        if first:
+                            first_ms = round((time.perf_counter() - started) * 1000, 1)
+                            await send_json({
+                                "type": "tts", "state": "sentence_start",
+                                "generation": generation,
+                                "text": spoken, "original": text, "translated": spoken,
+                                "latency_ms": latency, "first_chunk_ms": first_ms,
+                                "tts": {"provider": stream_tts.name, "content_type": "audio/mpeg"},
+                                "meta": route_meta,
+                            })
+                            first = False
+                        async with send_lock:
+                            await websocket.send_bytes(audio_frame(generation, seq, chunk))
+                        seq += 1
+                        total += len(chunk)
+                    if not session.is_current(generation):
+                        return
+                    if first:  # provider yielded no audio
+                        await send_json({
+                            "type": "tts", "state": "sentence_start",
+                            "generation": generation,
+                            "text": spoken, "original": text, "translated": spoken,
+                            "latency_ms": latency,
+                            "tts": tts_resolve(spoken, cfg["voice"]), "meta": route_meta,
+                        })
+                    await send_json({
+                        "type": "tts", "state": "stop", "reason": "eos",
+                        "generation": generation, "chunks": seq, "audio_bytes": total,
+                    })
+                else:
+                    # Default: zero-bandwidth device-local instruction.
+                    await send_json({
+                        "type": "tts", "state": "start", "generation": generation,
+                        "provider": "device-local", "voice": cfg["voice"],
+                    })
+                    await send_json({
+                        "type": "tts",
+                        "state": "sentence_start",
+                        "generation": generation,
+                        "text": spoken,
+                        "original": text,
+                        "translated": spoken,
+                        "latency_ms": latency,
+                        "tts": tts_resolve(spoken, cfg["voice"]),
+                        "meta": route_meta,
+                    })
+                    await send_json({
+                        "type": "tts", "state": "stop", "reason": "eos",
+                        "generation": generation,
+                    })
                 if trace is not None:
                     trace.event(STAGE_TTS_STOP, generation=generation)
                 session.finish(generation)
@@ -312,7 +424,7 @@ async def voice_socket(
                     "type": "stt", "text": text, "final": True,
                     "source": "server_asr", "generation": generation,
                     "asr": {
-                        "engine": asr.name,
+                        "engine": asr_name(),
                         "language": transcript.language,
                         "confidence": round(transcript.confidence, 4),
                         "duration_ms": round(transcript.duration_ms, 1),
@@ -349,8 +461,17 @@ async def voice_socket(
                 if session.state is not VoiceState.LISTENING:
                     continue
                 try:
+                    audio_bytes = incoming["bytes"]
+                    if opus_ready and audio_bytes:
+                        try:
+                            audio_bytes = opus.decode(audio_bytes, sample_rate=sample_rate)
+                        except Exception as exc:  # noqa: BLE001
+                            await send_error("opus_decode_failed", str(exc))
+                            continue
+                    if not audio_bytes:
+                        continue
                     was_speaking = vad.speaking
-                    result = vad.feed(incoming["bytes"])
+                    result = vad.feed(audio_bytes)
                     if not was_speaking and result.speaking:
                         if trace is not None:
                             trace.event(STAGE_VAD_START, generation=session.generation)
@@ -491,6 +612,30 @@ async def voice_socket(
             session.close()
 
 
+_opus_manager: Any | None = None
+
+
+def _get_opus_manager():
+    """Lazily build one Opus manager; avoids touching app.py during wiring."""
+    global _opus_manager
+    if _opus_manager is None:
+        from aquila.infrastructure.opus import OpusManager
+        _opus_manager = OpusManager("auto")
+    return _opus_manager
+
+
+_stream_tts_instance: Any | None = None
+
+
+def _get_stream_tts():
+    """Lazily build one Edge streaming TTS instance."""
+    global _stream_tts_instance
+    if _stream_tts_instance is None:
+        from aquila.infrastructure.tts.stream import EdgeStreamTTS
+        _stream_tts_instance = EdgeStreamTTS()
+    return _stream_tts_instance
+
+
 @router.websocket("/ws/voice")
 async def voice_endpoint(websocket: WebSocket) -> None:
     respond = getattr(websocket.app.state, "voice_dialogue", None)
@@ -503,6 +648,16 @@ async def voice_endpoint(websocket: WebSocket) -> None:
         chat_enabled=respond is not None,
         asr=getattr(websocket.app.state, "asr_manager", None),
         trace_sink=getattr(websocket.app.state, "trace_sink", None),
+        opus=(
+            _get_opus_manager()
+            if getattr(websocket.app.state, "opus_manager", "__unset__") == "__unset__"
+            else websocket.app.state.opus_manager
+        ),
+        stream_tts=(
+            _get_stream_tts()
+            if getattr(websocket.app.state, "stream_tts", "__unset__") == "__unset__"
+            else websocket.app.state.stream_tts
+        ),
     )
 
 

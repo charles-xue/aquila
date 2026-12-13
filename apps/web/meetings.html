@@ -9,7 +9,7 @@
 </head>
 <body><div class="wrap">
 <div class="head"><div><h1>双语会议助手</h1><div class="muted">从已保存的同传会话生成议题、决议、负责人、行动项和待确认事项</div></div><a class="btn secondary" href="/">返回实时翻译</a></div>
-<div class="toolbar"><div><label for="sessions">选择同传会话</label><select id="sessions"></select></div><button class="btn" id="generate">生成双语纪要</button><div class="actions" id="exports" style="display:none"><a class="btn secondary" id="download">下载 Markdown</a><button class="btn secondary" onclick="print()">打印 / 存为 PDF</button></div></div>
+<div class="toolbar"><div><label for="sessions">选择同传会话</label><select id="sessions"></select></div><button class="btn" id="generate">生成双语纪要</button><div class="actions" id="exports" style="display:none"><a class="btn secondary" id="download">下载 Markdown</a><a class="btn secondary" id="downloadVtt">下载 WebVTT 字幕</a><button class="btn secondary" onclick="print()">打印 / 存为 PDF</button></div></div>
 <div class="error" id="error"></div><div id="result"><div class="panel empty">选择一场已结束的同传会议，生成可人工复核的会议纪要。</div></div>
 </div>
 <script>
@@ -21,7 +21,7 @@ async function loadSessions(){try{const data=await request('/sessions?limit=100'
 function bilingual(item){return `<div class="item"><span class="speaker">${esc(item.speaker)}</span>${esc(item.text)}${item.translation&&item.translation!==item.text?`<span class="translation">${esc(item.translation)}</span>`:''}</div>`}
 function list(items,empty){return items.length?items.map(bilingual).join(''):`<div class="muted">${empty}</div>`}
 function render(){
- const m=minutes,s=m.stats;document.getElementById('exports').style.display='flex';document.getElementById('download').href=`/sessions/${sessionId}/minutes.md`;
+ const m=minutes,s=m.stats;document.getElementById('exports').style.display='flex';document.getElementById('download').href=`/sessions/${sessionId}/minutes.md`;document.getElementById('downloadVtt').href=`/sessions/${sessionId}/vtt?target_lang=zh`;
  document.getElementById('result').innerHTML=`<div class="stats"><div class="card"><div class="muted">发言轮次</div><div class="metric">${s.turns}</div></div><div class="card"><div class="muted">发言人</div><div class="metric">${s.speakers}</div></div><div class="card"><div class="muted">决议</div><div class="metric">${m.decisions.length}</div></div><div class="card"><div class="muted">行动项</div><div class="metric">${m.action_items.length}</div></div></div>
  <section class="panel"><h2>${esc(m.title)}</h2><div>${m.topics.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><div class="notice">${esc(m.review_notice)}</div></section>
  <section class="panel"><h2>关键摘要</h2>${list(m.summary,'暂无摘要')}</section>

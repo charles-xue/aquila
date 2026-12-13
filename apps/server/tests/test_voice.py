@@ -17,6 +17,45 @@ from aquila.domain.asr import BaseASR, Transcript  # noqa: E402
 from aquila_api.voice import router as voice_router  # noqa: E402
 
 
+class StubStreamTTS:
+    """Deterministic chunked TTS stub for protocol tests."""
+
+    name = "stub-stream"
+
+    def __init__(self, chunks=(b"ID3", b"audio-a", b"audio-b"), available=True, delay=0.0):
+        self.chunks = chunks
+        self._available = available
+        self.delay = delay
+
+    def available(self):
+        return self._available
+
+    async def stream(self, text, voice="default", *, language=""):
+        for chunk in self.chunks:
+            if self.delay:
+                await asyncio.sleep(self.delay)
+            yield chunk
+
+
+class StubOpus:
+    """Reversible 1-byte-tag Opus stub: no native dependency in protocol tests."""
+
+    name = "stub-opus"
+
+    def __init__(self, available=True):
+        self._available = available
+
+    @property
+    def available(self):
+        return self._available
+
+    def encode(self, pcm16, *, sample_rate=16000):
+        return b"O" + pcm16
+
+    def decode(self, packet, *, sample_rate=16000):
+        return packet[1:] if packet.startswith(b"O") else b""
+
+
 class StubASR(BaseASR):
     """Deterministic server ASR for protocol tests; no heavy dependency."""
 
@@ -59,7 +98,7 @@ def hello_message(audio_format="pcm16"):
 
 
 class VoiceWebSocketTests(unittest.TestCase):
-    def make_app(self, translate=None, token_validator=None, respond=None, asr=None):
+    def make_app(self, translate=None, token_validator=None, respond=None, asr=None, opus=None, stream_tts=None):
         async def default_translate(text, source, target, mode, context=None):
             if text == "slow":
                 await asyncio.sleep(1.0)
@@ -74,6 +113,8 @@ class VoiceWebSocketTests(unittest.TestCase):
         app.state.voice_token_validator = token_validator
         app.state.voice_dialogue = respond  # None => chat capability disabled
         app.state.asr_manager = asr  # None => server ASR capability disabled
+        app.state.opus_manager = opus  # None => Opus explicitly disabled in tests
+        app.state.stream_tts = stream_tts
         return app
 
     def connect(self, app, **kwargs):
@@ -354,6 +395,121 @@ class VoiceWebSocketTests(unittest.TestCase):
         self.assertEqual(len(out), 32000)
         self.assertEqual(resample_to_16k(source, 16000), source)
         self.assertEqual(resample_to_16k(b"x", 8000), b"")
+
+    def test_server_stream_tts_pushes_framed_audio_chunks(self):
+        hello = hello_message()
+        hello["config"]["tts_delivery"] = "server"
+        with self.connect(self.make_app(stream_tts=StubStreamTTS())) as ws:
+            ws.send_json(hello)
+            reply = ws.receive_json()
+            self.assertTrue(reply["features"]["server_stream_tts"])
+            self.assertEqual(reply["features"]["tts_delivery"], "server")
+
+            ws.send_json({"type": "stt", "text": "hello"})
+            self.assertEqual(ws.receive_json()["text"], "hello")
+            start = ws.receive_json()
+            self.assertEqual(start["provider"], "stub-stream")
+            self.assertEqual(start["delivery"], "server")
+            sentence = ws.receive_json()
+            self.assertEqual(sentence["state"], "sentence_start")
+            self.assertIn("first_chunk_ms", sentence)
+
+            chunks = [ws.receive_bytes() for _ in range(3)]
+            generation = int.from_bytes(chunks[0][4:6], "big")
+            for seq, frame in enumerate(chunks):
+                self.assertEqual(frame[:4], b"ATTS")
+                self.assertEqual(int.from_bytes(frame[4:6], "big"), generation)
+                self.assertEqual(int.from_bytes(frame[6:8], "big"), seq)
+            self.assertEqual(
+                b"".join(f[8:] for f in chunks), b"ID3audio-aaudio-b"
+            )
+            stop = ws.receive_json()
+            self.assertEqual((stop["chunks"], stop["audio_bytes"]), (3, 17))
+
+    def test_device_tts_stays_default_without_stream_provider(self):
+        with self.connect(self.make_app()) as ws:
+            ws.send_json(hello_message())
+            reply = ws.receive_json()
+            self.assertFalse(reply["features"]["server_stream_tts"])
+            self.assertEqual(reply["features"]["tts_delivery"], "device")
+            ws.send_json({"type": "stt", "text": "hello"})
+            ws.receive_json()
+            start = ws.receive_json()
+            self.assertEqual(start["provider"], "device-local")
+
+    def test_server_stream_tts_interrupt_drops_late_chunks(self):
+        hello = hello_message()
+        hello["config"]["tts_delivery"] = "server"
+
+        async def slow_translate(text, source, target, mode, context=None):
+            return "answer"
+
+        with self.connect(
+            self.make_app(translate=slow_translate, stream_tts=StubStreamTTS(delay=0.3))
+        ) as ws:
+            ws.send_json(hello)
+            ws.receive_json()
+            ws.send_json({"type": "stt", "text": "slow"})
+            ws.receive_json()  # stt
+            ws.receive_json()  # tts start
+            # Abort while the first chunk is still being synthesised.
+            ws.send_json({"type": "abort", "reason": "barge-in"})
+            msgs = [ws.receive_json() for _ in range(2)]
+            self.assertEqual(msgs[0]["reason"], "barge-in")
+            self.assertEqual(msgs[1]["type"], "abort")
+            ws.send_json({"type": "ping"})
+            self.assertEqual(ws.receive_json()["type"], "pong")
+
+    def test_opus_negotiation_and_decode_into_vad(self):
+        hello = hello_message("opus")
+        with self.connect(self.make_app(opus=StubOpus())) as ws:
+            ws.send_json(hello)
+            reply = ws.receive_json()
+            self.assertEqual(reply["type"], "hello")
+            self.assertTrue(reply["features"]["opus"])
+            self.assertEqual(reply["features"]["opus_engine"], "stub-opus")
+            self.assertEqual(reply["audio_params"]["format"], "opus")
+
+            ws.send_json({"type": "listen", "state": "start"})
+            self.assertEqual(ws.receive_json()["state"], "start")
+            tone = array("h", [10000] * 320).tobytes()
+            silence = bytes(640)
+            for _ in range(15):
+                ws.send_bytes(b"O" + tone)  # Opus-encoded frames
+            for _ in range(45):
+                ws.send_bytes(b"O" + silence)
+            states = []
+            final = None
+            while final is None:
+                msg = ws.receive_json()
+                if msg["type"] == "vad":
+                    states.append(msg["state"])
+                    if msg["state"] == "stop":
+                        final = msg
+            self.assertEqual(states, ["start", "stop"])
+            self.assertGreater(final["audio_bytes"], 9000)
+
+    def test_opus_rejected_when_engine_unavailable(self):
+        hello = hello_message("opus")
+        with self.connect(self.make_app(opus=StubOpus(available=False))) as ws:
+            ws.send_json(hello)
+            error = ws.receive_json()
+            self.assertEqual(error["error"]["code"], "unsupported_audio")
+
+    def test_opus_decode_failure_is_explicit(self):
+        class BrokenOpus(StubOpus):
+            def decode(self, packet, *, sample_rate=16000):
+                raise RuntimeError("corrupt opus packet")
+
+        hello = hello_message("opus")
+        with self.connect(self.make_app(opus=BrokenOpus())) as ws:
+            ws.send_json(hello)
+            ws.receive_json()
+            ws.send_json({"type": "listen", "state": "start"})
+            ws.receive_json()
+            ws.send_bytes(b"O" + array("h", [10000] * 320).tobytes())
+            error = ws.receive_json()
+            self.assertEqual(error["error"]["code"], "opus_decode_failed")
 
     def test_token_authentication(self):
         app = self.make_app(token_validator=lambda token: token == "secret")

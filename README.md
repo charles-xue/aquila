@@ -122,7 +122,10 @@ pip install -r requirements.txt
 - 返回的 `tts.sentence_start` 带 `meta.route`（chat/translate）与 chat 的 `engine`/`model`/`latency_ms`。
 - 每轮带 `generation`，新监听或打断后，迟到的旧翻译/回复结果不会继续播报；切换模式会清空对话短上下文。
 
-当前边界：服务端 ASR 提供可插拔端口与 REST 接口，**默认未启用**（`engine=none`）；装好 `faster-whisper` 并设 `AQUILA_ASR_ENGINE=faster-whisper` 后，`/ws/voice` 即自动启用音频直连，首次转录会下载模型。Opus 编解码与服务端流式 TTS 尚未接入；实验室使用浏览器 Web Speech 与 speechSynthesis，真实麦克风需在系统 Chrome 授权。无麦克风时可用页面内置 PCM 测试音频和手动 STT 验证协议；若服务端 ASR 已启用，内置 PCM 音频会直接触发识别。对话模式默认走小模型；若需更快/更省，可用 `AQUILA_DIALOGUE_MODEL` 单独指定。
+- **Opus 音频**：设备可在 `hello.audio_params.format=opus` 协商 Opus 压缩（约省 55% 流量），由 PyAV/libopus 解码后喂入同一 VAD；无引擎时明确拒绝并回退 PCM16。
+- **服务端流式音频**：`hello.config.tts_delivery=server` 时，合成音频以 `ATTS` 二进制帧逐块下发（含首包延迟字段），设备可边收边播；默认 `device` 模式仍是零带宽指令，不改变现有行为。
+
+当前边界：服务端 ASR 默认未启用（需 `AQUILA_ASR_ENGINE=faster-whisper` 并装依赖，首次会下载模型）；启用后 `/ws/voice` 自动走音频直连。Opus 依赖 PyAV（多数 wheel 自带 libopus），缺失时明确降级。服务端流式 TTS 用 Edge，冷启动首包可能到 10s+（配合 TTS 缓存/prewarm 改善）。尚未实现：服务端流式 ASR 的中间结果、真实全双工 AEC、端到端语音大模型。实验室真实麦克风需在系统 Chrome 授权；无麦克风可用内置 PCM 测试音频。ESP32 固件对接规格见 `docs/esp32-integration.md`。对话模式默认走小模型；若需更快/更省，可用 `AQUILA_DIALOGUE_MODEL` 单独指定。
 
 ## 质量、数据与设备实验
 
@@ -156,7 +159,7 @@ pip install -r requirements.txt
 | `GET /cache/stats` · `POST /cache/clear` | 查看 / 清空翻译缓存 |
 | `GET /tts/providers` · `GET /tts/voices?provider=edge` | TTS 服务商与音色（默认 `edge`，免费免密钥） |
 | `WS /ws/conference` | 双向同传房间：首帧 `{type:join, room, name, source_lang, target_lang, mode}`，随后 `{type:text, text}` |
-| `WS /ws/voice` · `GET /voice-lab` | 小智式设备握手、PCM16 VAD、服务端 ASR 音频直连（可选）/客户端 STT、可取消翻译/对话路由与设备端 TTS 控制；`mode=chat` 走小型 LLM 短上下文 |
+| `WS /ws/voice` · `GET /voice-lab` | 小智式设备握手、PCM16/Opus VAD、服务端 ASR 音频直连（可选）/客户端 STT、可取消翻译/对话路由、设备本地 TTS 指令或服务端流式音频下发；`mode=chat` 走小型 LLM 短上下文 |
 | `GET /quality/golden?domain=` · `POST /quality/eval` | golden set 查询与 BLEU/术语保留质量回归打分 |
 | `GET /backup/export?note=` · `POST /backup/import` | 版本化全量数据 JSON 导出 / 幂等导入 |
 | `POST /api/device-intent/parse` · `/parse-many` · `GET /catalog` | 设备控制意图解析（只解析不执行） |

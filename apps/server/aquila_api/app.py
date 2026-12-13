@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from aquila.domain.ab_compare import compare_translations
 from aquila.domain.prosody import Prosody
 from aquila.domain.session_context import SessionContext
-from aquila.domain.subtitle import build_bilingual_srt, infer_speakers, transcript_from_room
+from aquila.domain.subtitle import build_bilingual_srt, build_bilingual_vtt, infer_speakers, transcript_from_room
 from aquila.infrastructure.translators import CloudTranslator, OfflineTranslator
 from aquila.infrastructure.translators.resilient import ResilientTranslator, TranslationCache
 from aquila.infrastructure.tts import tts_manager
@@ -62,19 +62,23 @@ app = FastAPI(title="实时翻译后端")
 from aquila_api.stream_router import router as stream_router
 from aquila_api.wake_router import router as wake_router
 from aquila_api.device_intent_router import router as device_intent_router
+from aquila_api.wait_k_router import router as wait_k_router
 from aquila_api.meeting_router import router as meeting_router
 from aquila_api.voice import router as voice_router
 from aquila_api.lab_router import router as lab_router
 from aquila_api.quality_router import router as quality_router
 from aquila_api.ops_router import router as ops_router
+from aquila_api.localization_router import router as localization_router
 app.include_router(stream_router)
 app.include_router(wake_router)
 app.include_router(device_intent_router)
+app.include_router(wait_k_router)
 app.include_router(meeting_router)
 app.include_router(voice_router)
 app.include_router(lab_router)
 app.include_router(quality_router)
 app.include_router(ops_router)
+app.include_router(localization_router)
 
 # Optional server-side ASR (faster-whisper, lazily loaded; "none" by default).
 from aquila.infrastructure.asr import ASRManager
@@ -497,6 +501,24 @@ async def conference_srt(room_id: str, target_lang: str = "zh", infer: bool = Fa
     )
 
 
+@app.get("/conference/{room_id}/vtt")
+async def conference_vtt(room_id: str, target_lang: str = "zh", infer: bool = False):
+    """Export a room's bilingual transcript as a WebVTT file for web players."""
+    room = room_manager._rooms.get(room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail=f"room not found: {room_id}")
+    record = await room_manager.save_transcript(room)
+    rows = transcript_from_room(record)
+    if infer:
+        rows = infer_speakers(rows)
+    vtt = build_bilingual_vtt(rows, target_lang=target_lang)
+    return Response(
+        content=vtt,
+        media_type="text/vtt; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{room_id}.vtt"'},
+    )
+
+
 @app.get("/conference/{room_id}/transcript")
 async def conference_transcript(room_id: str):
     """Return the raw bilingual transcript JSON for a room."""
@@ -762,6 +784,23 @@ async def session_srt(session_id: int, target_lang: str = "zh", infer: bool = Fa
         content=srt,
         media_type="application/x-subrip; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="session-{session_id}.srt"'},
+    )
+
+
+@app.get("/sessions/{session_id}/vtt")
+async def session_vtt(session_id: int, target_lang: str = "zh", infer: bool = False):
+    """Export a persisted session's transcript as WebVTT."""
+    record = session_store.get(session_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    rows = transcript_from_room(record)
+    if infer:
+        rows = infer_speakers(rows)
+    vtt = build_bilingual_vtt(rows, target_lang=target_lang)
+    return Response(
+        content=vtt,
+        media_type="text/vtt; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="session-{session_id}.vtt"'},
     )
 
 

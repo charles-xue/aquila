@@ -25,6 +25,16 @@ def _ts(seconds: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d},{milli:03d}"
 
 
+def _vtt_ts(seconds: float) -> str:
+    """Format seconds as WebVTT ``HH:MM:SS.mmm`` (dot, not comma)."""
+    seconds = max(0.0, float(seconds))
+    ms = int(round(seconds * 1000))
+    h, rem = divmod(ms, 3_600_000)
+    m, rem = divmod(rem, 60_000)
+    s, milli = divmod(rem, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}.{milli:03d}"
+
+
 def _text(value: Any) -> str:
     return str(value or "").strip()
 
@@ -62,24 +72,22 @@ def infer_speakers(
     return out
 
 
-def build_bilingual_srt(
+def _cue_lines(
     transcript: Iterable[Mapping[str, Any]],
     target_lang: str = "zh",
     include_source: bool = True,
-) -> str:
-    """Render a transcript as a two-line SRT block.
+) -> list[dict[str, Any]]:
+    """Normalise a transcript into timed cues (shared by SRT / WebVTT).
 
-    Each cue shows the source text and, when present, the translation prefixed
-    with the target language. ``translated`` is used directly when available;
-    otherwise the first ``interpretations[target_lang]`` entry is used.
+    Each cue carries ``start``/``end`` seconds plus the display ``lines``
+    (source and/or translation) and optional ``speaker``. Time alignment and
+    translation selection live here so both formats stay consistent.
     """
     rows = list(transcript)
     if not rows:
-        return ""
-
+        return []
     base = min(float(r.get("at") or 0.0) for r in rows)
-    blocks: list[str] = []
-
+    cues: list[dict[str, Any]] = []
     for idx, row in enumerate(rows, start=1):
         start = float(row.get("at") or 0.0) - base
         duration = float(row.get("duration") or 0.0)
@@ -102,16 +110,65 @@ def build_bilingual_srt(
             lines.append(source)
         if translated:
             lines.append(f"[{target_lang}] {translated}")
-        body = "\n".join(line for line in lines if line)
-        if not body:
+        lines = [line for line in lines if line]
+        if not lines:
             continue
-        speaker = _text(row.get("speaker"))
-        header = f"{idx}\n{_ts(start)} --> {_ts(end)}"
-        if speaker:
-            header += f"  <{speaker}>"
-        blocks.append(f"{header}\n{body}\n")
+        cues.append({
+            "index": idx,
+            "start": start,
+            "end": end,
+            "lines": lines,
+            "speaker": _text(row.get("speaker")),
+        })
+    return cues
 
+
+def build_bilingual_srt(
+    transcript: Iterable[Mapping[str, Any]],
+    target_lang: str = "zh",
+    include_source: bool = True,
+) -> str:
+    """Render a transcript as a two-line SRT block.
+
+    Each cue shows the source text and, when present, the translation prefixed
+    with the target language. ``translated`` is used directly when available;
+    otherwise the first ``interpretations[target_lang]`` entry is used.
+    """
+    blocks: list[str] = []
+    for cue in _cue_lines(transcript, target_lang, include_source):
+        header = f"{cue['index']}\n{_ts(cue['start'])} --> {_ts(cue['end'])}"
+        if cue["speaker"]:
+            header += f"  <{cue['speaker']}>"
+        blocks.append(f"{header}\n" + "\n".join(cue["lines"]) + "\n")
     return "\n".join(blocks)
+
+
+def build_bilingual_vtt(
+    transcript: Iterable[Mapping[str, Any]],
+    target_lang: str = "zh",
+    include_source: bool = True,
+) -> str:
+    """Render a transcript as WebVTT (SRT/WebVTT dual-format parity).
+
+    Output starts with the mandatory ``WEBVTT`` header and uses ``HH:MM:SS.mmm``
+    timestamps. Speaker and translation are wrapped in VTT cue spans so web
+    players can style them; the plain text remains readable without CSS.
+    """
+    lines_out: list[str] = ["WEBVTT", ""]
+    for cue in _cue_lines(transcript, target_lang, include_source):
+        header = f"{_vtt_ts(cue['start'])} --> {_vtt_ts(cue['end'])}"
+        if cue["speaker"]:
+            header += f" align:start position:0%"
+        lines_out.append(header)
+        if cue["speaker"]:
+            lines_out.append(f"<v {cue['speaker']}>")
+        for text_line in cue["lines"]:
+            if text_line.startswith(f"[{target_lang}] "):
+                lines_out.append(f"<c.translation>{text_line}</c>")
+            else:
+                lines_out.append(text_line)
+        lines_out.append("")
+    return "\n".join(lines_out).rstrip() + "\n"
 
 
 def transcript_from_room(record: Mapping[str, Any]) -> list[dict[str, Any]]:

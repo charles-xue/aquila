@@ -44,6 +44,7 @@
       <input id="token" type="password" placeholder="可选 AQUILA_API_TOKEN" aria-label="API 令牌">
       <select id="routeMode" aria-label="运行模式"><option value="cloud">翻译·云端</option><option value="offline">翻译·离线</option><option value="chat">对话·小熊</option></select>
       <select id="sourceLang" aria-label="源语言"><option value="en">英语 → 中文</option><option value="zh">中文 → 英语</option></select>
+      <select id="ttsDelivery" aria-label="音频下发"><option value="device">设备本地播报</option><option value="server">服务端流式音频</option></select>
       <button class="primary" id="connectBtn" onclick="connectVoice()">连接</button>
       <span id="status">未连接</span>
     </div>
@@ -86,6 +87,9 @@ let audioContext = null;
 let mediaStream = null;
 let recognition = null;
 let workletUrl = null;
+let serverAudioChunks = [];
+let serverDelivery = false;
+let serverAudio = null;
 
 function log(message, translated) {
   const box = document.getElementById("log");
@@ -126,18 +130,30 @@ function connectVoice() {
   ws.onopen = () => {
     const zhSource = document.getElementById("sourceLang").value === "zh";
     const routeMode = document.getElementById("routeMode").value;
+    const delivery = document.getElementById("ttsDelivery").value;
+    serverDelivery = delivery === "server";
+    serverAudioChunks = [];
     sendJson({
       type: "hello", version: 1, transport: "websocket",
       audio_params: { format: "pcm16", sample_rate: 16000, channels: 1, frame_duration: 20 },
       config: {
         source_lang: zhSource ? "zh" : "en",
         target_lang: zhSource ? "en" : "zh",
-        mode: routeMode, voice: "default",
+        mode: routeMode, voice: "default", tts_delivery: delivery,
         persona: routeMode === "chat" ? "你是一只叫小熊的可爱语音助手" : ""
       }
     });
   };
   ws.onmessage = event => {
+    if (event.data instanceof ArrayBuffer) {
+      const bytes = new Uint8Array(event.data);
+      const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+      if (magic === "ATTS" && serverDelivery) {
+        serverAudioChunks.push(bytes.slice(8));
+        log(`流式音频块 #${serverAudioChunks.length} · ${bytes.length - 8} bytes`);
+      }
+      return;
+    }
     if (typeof event.data !== "string") return;
     const msg = JSON.parse(event.data);
     if (msg.type === "hello") {
@@ -149,6 +165,10 @@ function connectVoice() {
         caps.push("服务端 ASR (" + (msg.features.asr_engine || "engine") + ")");
       }
       if (msg.features && msg.features.chat) caps.push("对话模式");
+      if (msg.features && msg.features.opus) caps.push("Opus (" + (msg.features.opus_engine || "codec") + ")");
+      if (msg.features && msg.features.server_stream_tts) caps.push("服务端流式音频");
+      serverDelivery = !!(msg.features && msg.features.tts_delivery === "server"
+        && msg.features.server_stream_tts);
       log("能力协商: " + caps.join(" / "));
     } else if (msg.type === "vad") {
       log(msg.state === "start"
@@ -159,11 +179,17 @@ function connectVoice() {
     } else if (msg.type === "tts" && msg.state === "sentence_start") {
       const isChat = msg.meta && msg.meta.route === "chat";
       const engine = isChat ? ` · ${msg.meta.engine || "local"}` : "";
-      log(`${isChat ? "回复" : "译文"} (${msg.latency_ms}ms${engine}): ${msg.translated}`, true);
-      speak(msg.translated);
+      const first = msg.first_chunk_ms ? ` · 首包 ${msg.first_chunk_ms}ms` : "";
+      log(`${isChat ? "回复" : "译文"} (${msg.latency_ms}ms${engine}${first}): ${msg.translated}`, true);
+      if (!serverDelivery) speak(msg.translated);
+      else serverAudioChunks = [];
     } else if (msg.type === "tts" && msg.state === "stop") {
-      log("播报停止: " + msg.reason);
-      if (msg.reason !== "eos" && "speechSynthesis" in window) speechSynthesis.cancel();
+      log(`播报停止: ${msg.reason}${msg.chunks ? ` · ${msg.chunks} 块 / ${msg.audio_bytes} bytes` : ""}`);
+      if (serverDelivery && serverAudioChunks.length) {
+        playServerAudio();
+      } else if (msg.reason !== "eos" && "speechSynthesis" in window) {
+        speechSynthesis.cancel();
+      }
     } else if (msg.type === "listen") {
       listening = msg.state === "start";
       document.getElementById("stopBtn").disabled = !listening;
@@ -294,7 +320,25 @@ function stopAudio() {
   audioContext = null;
   if (workletUrl) URL.revokeObjectURL(workletUrl);
   workletUrl = null;
+  if (serverAudio) {
+    try { serverAudio.pause(); } catch (_) {}
+    serverAudio = null;
+  }
   document.getElementById("stopBtn").disabled = true;
+}
+
+function playServerAudio() {
+  const blob = new Blob(serverAudioChunks, { type: "audio/mpeg" });
+  const url = URL.createObjectURL(blob);
+  if (serverAudio) {
+    try { serverAudio.pause(); } catch (_) {}
+  }
+  serverAudio = new Audio(url);
+  serverAudio.onended = () => { URL.revokeObjectURL(url); };
+  serverAudio.onerror = () => { URL.revokeObjectURL(url); log("服务端音频播放失败"); };
+  serverAudio.play().catch(error => log("音频自动播放被拦截: " + error.message));
+  serverAudioChunks = [];
+  log("播放服务端合成音频");
 }
 
 function speak(text) {

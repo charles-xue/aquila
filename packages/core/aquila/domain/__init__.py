@@ -6,6 +6,7 @@ from .stream_segmenter import AudioFrame, Utterance, StreamSegmenter
 from .stable_prefix import StablePrefixEmitter, Commit
 from .wake_word import WakeWordDetector, WakeEvent
 from .device_intent import parse_intent, parse_intents, Intent
+from .wait_k import WaitKPolicy, ChunkDecision, compare_wait_k
 from .langdetect import detect_language, resolve_source_lang
 from .summarize import build_summary_prompt, parse_summary, extractive_summary
 from .dialogue import (
@@ -20,6 +21,7 @@ __all__ = [
     "StablePrefixEmitter", "Commit",
     "WakeWordDetector", "WakeEvent",
     "parse_intent", "parse_intents", "Intent",
+    "WaitKPolicy", "ChunkDecision", "compare_wait_k",
     "detect_language", "resolve_source_lang",
     "build_summary_prompt", "parse_summary", "extractive_summary",
     "DialogueMemory", "build_system_prompt", "normalize_reply",
