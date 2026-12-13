@@ -83,6 +83,13 @@ app.state.asr_manager = ASRManager(
     model_size=os.environ.get("AQUILA_ASR_MODEL", "base"),
 )
 
+# Bounded in-memory store of finished /ws/voice trace reports. The voice socket
+# records real per-turn events and hands the finished report here on disconnect;
+# operators query it via /voice-trace/sessions.
+from aquila.infrastructure.trace_store import TraceStore
+voice_trace_store = TraceStore(capacity=int(os.environ.get("AQUILA_TRACE_STORE_SIZE", "50")))
+app.state.trace_sink = voice_trace_store.save
+
 # CORS: default to same-origin/localhost only. Set AQUILA_CORS_ORIGINS="*" to
 # explicitly allow any origin (credentials are then disabled by browsers anyway).
 _origins = [
@@ -782,6 +789,12 @@ async def runtime_metrics():
         "cache_capacity": _CACHE_SIZE,
         "cloud_provider": CLOUD_PROVIDER,
     }
+
+
+@app.get("/metrics/prometheus")
+async def metrics_prometheus():
+    """Prometheus text exposition of the same counters as /metrics."""
+    return Response(content=metrics.prometheus(), media_type="text/plain; version=0.0.4")
 
 
 # ============ TTS API Endpoints ============

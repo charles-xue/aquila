@@ -143,3 +143,61 @@ class MetricsCollector:
                 },
                 "providers": providers,
             }
+
+    def prometheus(self) -> str:
+        """Render a Prometheus exposition (text/plain, no third-party deps).
+
+        Counters are cumulative since process start. Labels are attached per
+        provider; label values are escaped per the exposition format. Cost is
+        emitted as a gauge because it is an estimate that depends on the
+        configured price table.
+        """
+        snap = self.snapshot()
+
+        def esc(value: object) -> str:
+            return str(value).replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
+
+        lines: list[str] = []
+
+        def metric(name: str, mtype: str, help_text: str, samples: list[tuple[str, float | int]]) -> None:
+            lines.append(f"# HELP {name} {help_text}")
+            lines.append(f"# TYPE {name} {mtype}")
+            for labels, value in samples:
+                lines.append(f"{name}{labels} {value}")
+
+        metric("aquila_requests_total", "counter", "Total provider calls since start.",
+               [("", snap["requests"])])
+        metric("aquila_failures_total", "counter", "Total failed provider calls.",
+               [("", snap["failures"])])
+        metric("aquila_request_latency_ms_avg", "gauge", "Average call latency in milliseconds.",
+               [("", snap["avg_latency_ms"])])
+        cache = snap["cache"]
+        metric("aquila_cache_hits_total", "counter", "Cache hits.",
+               [("", cache["hits"])])
+        metric("aquila_cache_misses_total", "counter", "Cache misses.",
+               [("", cache["misses"])])
+        usage = snap["usage"]
+        metric("aquila_chars_in_total", "counter", "Characters sent to providers.",
+               [("", usage["chars_in"])])
+        metric("aquila_chars_out_total", "counter", "Characters returned by providers.",
+               [("", usage["chars_out"])])
+        metric("aquila_estimated_cost_cny", "gauge", "Estimated spend in CNY.",
+               [("", usage["estimated_cost_cny"])])
+
+        per_provider = snap["providers"]
+        metric("aquila_provider_calls_total", "counter", "Calls per provider.",
+               [(f'{{provider="{esc(name)}"}}', d["calls"])
+                for name, d in per_provider.items()])
+        metric("aquila_provider_failures_total", "counter", "Failures per provider.",
+               [(f'{{provider="{esc(name)}"}}', d["failures"])
+                for name, d in per_provider.items()])
+        metric("aquila_provider_latency_ms_avg", "gauge", "Average latency per provider.",
+               [(f'{{provider="{esc(name)}"}}', d["avg_latency_ms"])
+                for name, d in per_provider.items()])
+        metric("aquila_provider_chars_in_total", "counter", "Input chars per provider.",
+               [(f'{{provider="{esc(name)}"}}', d["chars_in"])
+                for name, d in per_provider.items()])
+        metric("aquila_provider_cost_cny", "gauge", "Estimated cost per provider.",
+               [(f'{{provider="{esc(name)}"}}', d["estimated_cost_cny"])
+                for name, d in per_provider.items()])
+        return "\n".join(lines) + "\n"

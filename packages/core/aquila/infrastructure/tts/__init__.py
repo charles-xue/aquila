@@ -19,9 +19,14 @@ from urllib.parse import urlparse
 
 from aquila.domain import BaseTTS, escape_xml_text, infer_lang_from_voice
 from aquila.domain.prosody import Prosody
+from .cache import AudioCache, audio_cache_from_env
 from .edge import EdgeTTS
 
 logger = logging.getLogger(__name__)
+
+# Distinguish "caller omitted cache" (use env-configured default) from
+# "caller explicitly passed cache=None" (disable caching entirely).
+_CACHE_UNSET = object()
 
 
 class WebSpeechTTS(BaseTTS):
@@ -298,7 +303,7 @@ class AzureTTS(BaseTTS):
 class TTSManager:
     """TTS provider manager. Providers are built per-request from credentials."""
 
-    def __init__(self):
+    def __init__(self, cache: AudioCache | None = _CACHE_UNSET):
         self.providers = {
             "webspeech": WebSpeechTTS(),
             "edge": EdgeTTS(),
@@ -308,6 +313,9 @@ class TTSManager:
             "azure": AzureTTS(),
         }
         self.current_provider = "webspeech"
+        # Explicit cache=None disables caching; omission uses the env-configured
+        # cache. Kept optional so existing callers/tests are unaffected.
+        self.cache = audio_cache_from_env() if cache is _CACHE_UNSET else cache
 
     def set_provider(self, provider_name: str):
         if provider_name in self.providers:
@@ -353,18 +361,49 @@ class TTSManager:
 
         ``prosody`` (rate/volume/pitch) is only forwarded to providers whose
         synthesize() accepts it (currently Edge), so legacy cloud providers
-        keep working unchanged.
+        keep working unchanged. Audio is served from the content-addressed
+        cache when available; use ``synthesize_with_status`` to learn whether
+        a given result was a hit.
+        """
+        audio, _ = await self.synthesize_with_status(
+            text, voice, credentials, provider_name, prosody
+        )
+        return audio
+
+    async def synthesize_with_status(
+        self, text: str, voice: str = "default",
+        credentials: dict = None,
+        provider_name: str = None,
+        prosody: Prosody = None,
+    ) -> tuple[bytes, str]:
+        """Synthesize and report cache status: ``hit`` / ``miss`` / ``bypass``.
+
+        ``bypass`` means caching does not apply (webspeech has no server audio,
+        or an empty text was requested). Only real non-empty audio is cached.
         """
         name = provider_name or self.current_provider
+        if name == "webspeech" or not (text or "").strip():
+            return b"", "bypass"
+
+        key = AudioCache.make_key(name, voice, text, prosody, credentials)
+        if self.cache is not None:
+            hit = await self.cache.get(key)
+            if hit is not None:
+                return hit, "hit"
+
         provider = self._build_provider(name, credentials)
         if not provider:
-            return b""
+            return b"", "miss"
         accepts_prosody = "prosody" in inspect.signature(
             provider.synthesize
         ).parameters
         if accepts_prosody:
-            return await provider.synthesize(text, voice, prosody=prosody)
-        return await provider.synthesize(text, voice)
+            audio = await provider.synthesize(text, voice, prosody=prosody)
+        else:
+            audio = await provider.synthesize(text, voice)
+        if audio and self.cache is not None:
+            await self.cache.set(key, audio)
+        return audio, "miss"
 
     async def get_voices(self, provider_name: str = None) -> list:
         name = provider_name or self.current_provider

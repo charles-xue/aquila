@@ -176,8 +176,41 @@ def trace_capability() -> dict[str, Any]:
     return {
         "stages": ["wake", "vad_start", "vad_end", "stt", "mt", "tts",
                    "tts_start", "tts_stop", "abort", "error"],
-        "note": "POST events to /voice-trace/analyze for replay analysis.",
+        "note": "POST events to /voice-trace/analyze for replay analysis; "
+                "live /ws/voice sessions are recorded automatically and listed "
+                "by GET /voice-trace/sessions.",
     }
+
+
+def _trace_store(request: Request):
+    """Resolve the finished-session trace store (tests inject via app.state)."""
+    store = getattr(request.app.state, "trace_store", None)
+    if store is not None:
+        return store
+    try:
+        from aquila_api import app as real_app
+        return getattr(real_app, "voice_trace_store", None)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@router.get("/voice-trace/sessions")
+def trace_sessions(request: Request) -> dict[str, Any]:
+    """List summaries of completed /ws/voice sessions (newest first)."""
+    store = _trace_store(request)
+    if store is None:
+        return {"items": [], "total": 0}
+    return {"items": store.list(), "total": len(store)}
+
+
+@router.get("/voice-trace/sessions/{session_id}")
+def trace_session_detail(request: Request, session_id: str) -> dict[str, Any]:
+    """Return the full replay report for one recorded voice session."""
+    store = _trace_store(request)
+    report = store.get(session_id) if store is not None else None
+    if report is None:
+        raise HTTPException(status_code=404, detail="trace session not found")
+    return {"session_id": session_id, **report}
 
 
 # ---------- optional server-side ASR ----------
