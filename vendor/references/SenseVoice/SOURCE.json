@@ -1,0 +1,8 @@
+{
+  "name": "SenseVoice",
+  "source": "https://github.com/QwenAudio/SenseVoice",
+  "branch": "main",
+  "synced_via": "git clone --depth 1 (GitHub)",
+  "file_count": 102,
+  "note": "Read-only upstream reference. Binary/large release assets omitted where trimmed."
+}
