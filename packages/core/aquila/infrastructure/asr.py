@@ -15,6 +15,7 @@ import sys
 from typing import Any
 
 from aquila.domain.asr import BaseASR, Transcript
+from aquila.domain.transcript_cleanup import cleanup_transcript
 
 logger = logging.getLogger("aquila.asr")
 
@@ -178,6 +179,19 @@ class ASRManager:
                 f"ASR engine {self.engine_name!r} is not available: "
                 f"{self.provider.capability().get('reason', 'dependency missing')}"
             )
-        return await self.provider.transcribe(
+        result = await self.provider.transcribe(
             audio, language=language, initial_prompt=initial_prompt
         )
+        # Collapse looping hallucinations (e.g. "你好你好你好你好") on every
+        # ASR output. Pure post-processing; the original text is preserved in
+        # metadata so callers can still audit the raw engine output.
+        if result.text:
+            cleaned = cleanup_transcript(result.text)
+            if cleaned.changed:
+                result.segments.append({
+                    "type": "loop_cleanup",
+                    "original": result.text,
+                    "removed_units": cleaned.removed_units,
+                })
+                result.text = cleaned.text
+        return result

@@ -87,5 +87,60 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(text, "你好你好你好你好")
 
 
+class AsrManagerWiringTests(unittest.TestCase):
+    """The cleanup is wired into the single ASR output chokepoint."""
+
+    def setUp(self):
+        from aquila.domain.asr import BaseASR, Transcript
+        from aquila.infrastructure.asr import ASRManager
+
+        self.Transcript = Transcript
+
+        class FakeASR(BaseASR):
+            @property
+            def name(self):
+                return "fake"
+
+            def __init__(self, text):
+                self.text = text
+
+            def available(self):
+                return True
+
+            def capability(self):
+                return {"name": "fake"}
+
+            async def transcribe(self, audio, *, language="auto", initial_prompt=""):
+                return Transcript(text=self.text)
+
+        self.FakeASR = FakeASR
+        self.ASRManager = ASRManager
+
+    def _manager(self, text):
+        m = self.ASRManager(engine="none")
+        m.provider = self.FakeASR(text)
+        return m
+
+    def test_manager_collapses_loop_and_keeps_original(self):
+        import asyncio
+        r = asyncio.run(self._manager("你好你好你好你好").transcribe(b"audio"))
+        self.assertEqual(r.text, "你好")
+        cleanup = [s for s in r.segments if s.get("type") == "loop_cleanup"]
+        self.assertEqual(len(cleanup), 1)
+        self.assertEqual(cleanup[0]["original"], "你好你好你好你好")
+
+    def test_manager_leaves_normal_text_untouched(self):
+        import asyncio
+        r = asyncio.run(self._manager("今天天气不错").transcribe(b"audio"))
+        self.assertEqual(r.text, "今天天气不错")
+        self.assertEqual(r.segments, [])
+
+    def test_manager_handles_empty(self):
+        import asyncio
+        r = asyncio.run(self._manager("").transcribe(b"audio"))
+        self.assertEqual(r.text, "")
+        self.assertEqual(r.segments, [])
+
+
 if __name__ == "__main__":
     unittest.main()
