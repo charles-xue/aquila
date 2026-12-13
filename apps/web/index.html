@@ -386,7 +386,21 @@
         let synthesis = window.speechSynthesis;
         let currentMode = 'cloud';
         let ws = null;
-        let lastTimestamp = null;
+
+        // 每条翻译请求一个唯一 id，用于把 WS 响应和 HTTP 兜底响应配对，
+        // 保证二者只有一个生效，迟到的一律丢弃。
+        let requestSeq = 0;
+        const pendingRequests = new Map(); // requestId -> { settled, timer, startTime }
+
+        // 抢占请求的处理权：首个到达的响应生效，返回 false 表示应丢弃。
+        function claimRequest(requestId) {
+            if (!requestId) return true; // 无 id 的旧消息保持原行为
+            const pending = pendingRequests.get(requestId);
+            if (!pending || pending.settled) return false;
+            pending.settled = true;
+            if (pending.timer) clearTimeout(pending.timer);
+            return true;
+        }
 
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
@@ -405,6 +419,7 @@
                 currentMode = 'cloud';
                 cloudBtn.classList.add('active');
                 offlineBtn.classList.remove('active');
+                sendWSConfig();
                 updateStatus('已切换到云端翻译模式', 'success');
             };
 
@@ -412,6 +427,7 @@
                 currentMode = 'offline';
                 offlineBtn.classList.add('active');
                 cloudBtn.classList.remove('active');
+                sendWSConfig();
                 updateStatus('已切换到离线翻译模式', 'success');
             };
         }
@@ -506,6 +522,17 @@
             }
         }
 
+        // Push the current language/mode settings to the live socket.
+        function sendWSConfig() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            ws.send(JSON.stringify({
+                type: 'config',
+                source_lang: document.getElementById('sourceLang').value,
+                target_lang: document.getElementById('targetLang').value,
+                mode: currentMode
+            }));
+        }
+
         // WebSocket connection
         function connectWebSocket() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -513,21 +540,17 @@
 
             ws.onopen = () => {
                 console.log('WebSocket connected');
-                // Send configuration
-                ws.send(JSON.stringify({
-                    source_lang: document.getElementById('sourceLang').value,
-                    target_lang: document.getElementById('targetLang').value,
-                    mode: currentMode
-                }));
+                sendWSConfig();
             };
 
             ws.onmessage = (event) => {
                 const data = JSON.parse(event.data);
-                
+
                 if (data.type === 'ready') {
                     updateStatus(`已连接 (${data.mode})`, 'success');
+                } else if (data.type === 'config_updated') {
+                    updateStatus(`配置已更新 (${data.mode})`, 'success');
                 } else if (data.type === 'translation') {
-                    if (wsPending) wsPending.done = true;
                     handleTranslation(data);
                 } else if (data.type === 'error') {
                     updateStatus(data.message, 'error');
@@ -546,19 +569,25 @@
             };
         }
 
-        // Handle translation result
+        // Handle translation result coming from WebSocket.
         function handleTranslation(data) {
-            // Calculate latency
-            if (lastTimestamp) {
-                const latency = Date.now() - lastTimestamp;
-                document.getElementById('latencyDisplay').textContent = latency;
-            }
+            // 若 HTTP 兜底已先返回，丢弃这条迟到的 WS 响应。
+            if (!claimRequest(data.request_id)) return;
+            showLatency(data.request_id);
 
             // 原文已在 translateText 里添加，这里只追加翻译结果，避免重复
             addMessage(data.translated, 'translated');
 
             // Speak the translation
             speakText(data.translated);
+        }
+
+        function showLatency(requestId) {
+            const pending = pendingRequests.get(requestId);
+            if (pending && pending.startTime) {
+                document.getElementById('latencyDisplay').textContent =
+                    Date.now() - pending.startTime;
+            }
         }
 
         // Speech Recognition (Web Speech API)
@@ -626,35 +655,43 @@
             }
         }
 
-        // Translate text
-        let wsPending = null;
-
+        // Translate text. WebSocket wins if it answers first; HTTP is the
+        // fallback. A request id guarantees exactly one of them renders.
         async function translateText(text) {
-            lastTimestamp = Date.now();
+            const requestId = String(++requestSeq);
             const sourceLang = document.getElementById('sourceLang').value;
             const targetLang = document.getElementById('targetLang').value;
+
+            pendingRequests.set(requestId, {
+                settled: false,
+                timer: null,
+                startTime: Date.now()
+            });
 
             // Add to chat immediately
             addMessage(text, 'original');
 
-            // Prefer WebSocket, but fall back to HTTP if it doesn't answer in time
             if (ws && ws.readyState === WebSocket.OPEN) {
-                wsPending = { text, done: false };
-                ws.send(text);
-                // Give WebSocket 2.5s to respond, otherwise use HTTP
-                setTimeout(() => {
-                    if (wsPending && !wsPending.done && wsPending.text === text) {
-                        wsPending.done = true;
-                        translateViaHttp(text, sourceLang, targetLang);
+                ws.send(JSON.stringify({
+                    type: 'text',
+                    text: text,
+                    request_id: requestId
+                }));
+                // Give WebSocket 2.5s to respond, otherwise fall back to HTTP.
+                const timer = setTimeout(() => {
+                    if (claimRequest(requestId)) {
+                        translateViaHttp(text, sourceLang, targetLang, requestId);
                     }
                 }, 2500);
+                pendingRequests.get(requestId).timer = timer;
             } else {
-                await translateViaHttp(text, sourceLang, targetLang);
+                claimRequest(requestId);
+                await translateViaHttp(text, sourceLang, targetLang, requestId);
             }
         }
 
         // Translate through the HTTP API (reliable fallback)
-        async function translateViaHttp(text, sourceLang, targetLang) {
+        async function translateViaHttp(text, sourceLang, targetLang, requestId) {
             try {
                 const response = await fetch('/translate', {
                     method: 'POST',
@@ -668,8 +705,9 @@
                 });
                 const data = await response.json();
 
-                const latency = Date.now() - lastTimestamp;
-                document.getElementById('latencyDisplay').textContent = latency;
+                // A late WS reply may have won while the fetch was in flight.
+                if (!claimRequest(requestId)) return;
+                showLatency(requestId);
 
                 addMessage(data.translated, 'translated');
                 speakText(data.translated);
@@ -695,15 +733,24 @@
             }
         }
 
-        // Add message to chat
+        // Add message to chat. Text comes from an external translation API,
+        // so it must be inserted as text, never parsed as HTML (XSS).
         function addMessage(text, type) {
             const messages = document.getElementById('messages');
             const div = document.createElement('div');
             div.className = `message ${type}`;
-            
-            const label = type === 'original' ? '👤 你说' : '🎧 翻译结果';
-            div.innerHTML = `<div class="label">${label}</div><div class="text">${text}</div>`;
-            
+
+            const label = document.createElement('div');
+            label.className = 'label';
+            label.textContent = type === 'original' ? '👤 你说' : '🎧 翻译结果';
+
+            const body = document.createElement('div');
+            body.className = 'text';
+            body.textContent = text;
+
+            div.appendChild(label);
+            div.appendChild(body);
+
             messages.appendChild(div);
             messages.scrollTop = messages.scrollHeight;
         }
@@ -746,14 +793,18 @@
                             credentials: collectTTSCredentials(provider)
                         })
                     });
-                    
-                    if (response.ok) {
+
+                    // 失败响应现在是 4xx/5xx + JSON，绝不能当音频播放。
+                    const contentType = response.headers.get('content-type') || '';
+                    if (response.ok && contentType.includes('audio')) {
                         const audioBlob = await response.blob();
                         const audioUrl = URL.createObjectURL(audioBlob);
                         const audio = new Audio(audioUrl);
                         audio.play();
                     } else {
-                        console.error('TTS API error:', response.status);
+                        let detail = '';
+                        try { detail = (await response.json()).detail || ''; } catch (_) {}
+                        console.error('TTS API error:', response.status, detail);
                         // Fallback to browser TTS
                         speakTextWithBrowser(text);
                     }
@@ -786,12 +837,14 @@
             }
         }
 
-        // Update language selections
+        // Update language selections — also push to the live socket.
         document.getElementById('sourceLang').onchange = function() {
             if (recognition) {
                 recognition.lang = this.value;
             }
+            sendWSConfig();
         };
+        document.getElementById('targetLang').onchange = sendWSConfig;
     </script>
 </body>
 </html>

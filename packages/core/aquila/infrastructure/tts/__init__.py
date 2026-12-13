@@ -330,16 +330,23 @@ class TTSManager:
         return self.providers.get(name)
 
     async def synthesize(self, text: str, voice: str = "default",
-                         credentials: dict = None) -> bytes:
-        """合成语音"""
-        provider = self._build_provider(self.current_provider, credentials)
+                         credentials: dict = None,
+                         provider_name: str = None) -> bytes:
+        """合成语音。
+
+        provider_name 由调用方显式传入；并发请求各自使用独立实例，
+        不再依赖可变的 self.current_provider，避免跨请求污染。
+        """
+        name = provider_name or self.current_provider
+        provider = self._build_provider(name, credentials)
         if provider:
             return await provider.synthesize(text, voice)
         return b""
-    
-    async def get_voices(self) -> list:
-        """获取可用音色"""
-        provider = self.providers.get(self.current_provider)
+
+    async def get_voices(self, provider_name: str = None) -> list:
+        """获取指定 provider 的可用音色（不修改全局状态）。"""
+        name = provider_name or self.current_provider
+        provider = self._build_provider(name, None)
         if provider:
             return await provider.get_voices()
         return []

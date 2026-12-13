@@ -5,7 +5,7 @@ FastAPI server with cloud and offline translation support
 import asyncio
 import json
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
@@ -87,68 +87,107 @@ async def translate_text(request: TranslateRequest):
     return {"translated": result}
 
 
+def _select_translator(mode: str):
+    """Pick the translator instance for a mode."""
+    return offline_translator if mode == "offline" else cloud_translator
+
+
 @app.websocket("/ws/translate")
 async def websocket_translate(websocket: WebSocket):
     """
-    WebSocket streaming translation
-    
-    Real-time pipeline:
-    1. Client sends audio/text chunks via WebSocket
-    2. Server translates each chunk in real-time
-    3. Server sends back translated text
+    WebSocket streaming translation.
+
+    Two message kinds from the client (JSON encoded):
+      - config: {"type": "config", "source_lang", "target_lang", "mode"}
+        Updates the per-connection settings at any time and is acknowledged
+        with a "config_updated" frame. This is what makes the mode / language
+        toggles take effect on the live socket instead of only the HTTP path.
+      - text:   {"type": "text", "text", "request_id"}
+        Translates one chunk and echoes request_id so the client can correlate
+        the reply and drop a late response if the HTTP fallback already won.
+
+    Plain (non-JSON) text is still accepted as a text chunk for compatibility.
+    A legacy config object without "type" is also still recognised.
     """
     await websocket.accept()
-    
-    # Get parameters from client
+
+    # Per-connection state — never share config across sockets.
+    cfg = {"source_lang": "en", "target_lang": "zh", "mode": "cloud"}
+    translator = _select_translator(cfg["mode"])
+    ready_sent = False
+
+    def apply_config(data: dict):
+        nonlocal translator
+        for key in ("source_lang", "target_lang", "mode"):
+            if key in data and data[key] is not None:
+                cfg[key] = data[key]
+        translator = _select_translator(cfg["mode"])
+
     try:
-        # First message: configuration
-        config = await websocket.receive_text()
-        config_data = json.loads(config)
-        
-        source_lang = config_data.get("source_lang", "en")
-        target_lang = config_data.get("target_lang", "zh")
-        mode = config_data.get("mode", "cloud")
-        
-        # Select translator
-        translator = offline_translator if mode == "offline" else cloud_translator
-        
-        # Send ready signal
-        await websocket.send_json({"type": "ready", "mode": mode})
-        
-        # Main loop: receive text chunks and translate in real-time
         while True:
+            raw = await websocket.receive_text()
             try:
-                # Receive text chunk from client
-                text_chunk = await websocket.receive_text()
-                
-                if text_chunk.strip():
-                    # Translate in real-time
-                    translated = await translator.translate(
-                        text_chunk, source_lang, target_lang
-                    )
-                    
-                    # Send back translated text immediately
+                msg = json.loads(raw)
+            except (json.JSONDecodeError, TypeError):
+                msg = None
+
+            if isinstance(msg, dict) and (
+                msg.get("type") == "config" or "text" not in msg
+            ):
+                # Config update (new typed form or legacy untyped first message).
+                apply_config(msg)
+                if not ready_sent:
+                    await websocket.send_json({"type": "ready", "mode": cfg["mode"]})
+                    ready_sent = True
+                else:
                     await websocket.send_json({
-                        "type": "translation",
-                        "original": text_chunk,
-                        "translated": translated,
+                        "type": "config_updated",
+                        "mode": cfg["mode"],
+                        "source_lang": cfg["source_lang"],
+                        "target_lang": cfg["target_lang"],
                     })
-                    
-            except asyncio.CancelledError:
-                break
+                continue
+
+            if not ready_sent:
+                await websocket.send_json({"type": "ready", "mode": cfg["mode"]})
+                ready_sent = True
+
+            if isinstance(msg, dict):
+                text_chunk = msg.get("text", "")
+                request_id = msg.get("request_id")
+            else:
+                text_chunk = raw
+                request_id = None
+
+            if not text_chunk or not text_chunk.strip():
+                continue
+
+            try:
+                translated = await translator.translate(
+                    text_chunk, cfg["source_lang"], cfg["target_lang"]
+                )
+                await websocket.send_json({
+                    "type": "translation",
+                    "original": text_chunk,
+                    "translated": translated,
+                    "request_id": request_id,
+                })
             except Exception as e:
                 await websocket.send_json({
                     "type": "error",
-                    "message": str(e)
+                    "message": str(e),
+                    "request_id": request_id,
                 })
-                
+
     except WebSocketDisconnect:
-        print("Client disconnected")
+        pass  # normal client disconnect
+    except asyncio.CancelledError:
+        pass
     except Exception as e:
         print(f"WebSocket error: {e}")
         try:
             await websocket.close()
-        except:
+        except Exception:
             pass
 
 
@@ -158,48 +197,47 @@ async def websocket_translate(websocket: WebSocket):
 async def synthesize_speech(request: TTSRequest):
     """
     TTS 语音合成 API
-    
+
     Args:
         text: 要合成语音的文本
         provider: TTS 服务提供商 (webspeech/volcengine/aliyun/baidu/azure)
         voice: 音色 ID
+        credentials: 服务商凭证
+
+    provider 由请求显式指定，不修改全局状态，避免并发请求互相污染。
+    失败时返回 4xx/5xx，而不是 200 + JSON，防止前端把错误体当音频播放。
     """
+    # webspeech 由浏览器负责，服务端没有可返回的音频。
+    if request.provider == "webspeech":
+        raise HTTPException(status_code=400, detail="webspeech is handled client-side")
+
     try:
-        # 设置 TTS provider
-        if request.provider != tts_manager.current_provider:
-            tts_manager.set_provider(request.provider)
-        
-        # 合成语音
         audio_data = await tts_manager.synthesize(
-            request.text, request.voice, request.credentials
+            request.text,
+            request.voice,
+            request.credentials,
+            provider_name=request.provider,
         )
-        
-        if audio_data:
-            return Response(content=audio_data, media_type="audio/wav")
-        else:
-            return {"error": "TTS synthesis failed"}
-            
     except Exception as e:
-        return {"error": str(e)}
+        raise HTTPException(status_code=500, detail=f"TTS synthesis failed: {e}")
+
+    if not audio_data:
+        raise HTTPException(
+            status_code=502,
+            detail="TTS synthesis failed: invalid credentials or provider unavailable",
+        )
+
+    return Response(content=audio_data, media_type="audio/wav")
 
 
 @app.get("/tts/voices")
 async def get_voices(provider: str = "webspeech"):
-    """
-    获取可用音色列表
-    
-    Args:
-        provider: TTS 服务提供商
-    """
+    """获取指定 provider 的可用音色列表（不修改全局 provider）。"""
     try:
-        if provider != tts_manager.current_provider:
-            tts_manager.set_provider(provider)
-        
-        voices = await tts_manager.get_voices()
+        voices = await tts_manager.get_voices(provider_name=provider)
         return {"provider": provider, "voices": voices}
-        
     except Exception as e:
-        return {"error": str(e)}
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/tts/providers")
