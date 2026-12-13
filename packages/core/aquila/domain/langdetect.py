@@ -20,6 +20,7 @@ import re
 _SCRIPTS: list[tuple[str, re.Pattern[str]]] = [
     ("ja", re.compile(r"[\u3040-\u30ff]")),          # hiragana / katakana
     ("ko", re.compile(r"[\uac00-\ud7af\u1100-\u11ff]")),  # hangul
+    ("th", re.compile(r"[\u0e00-\u0e7f]")),          # thai
     ("ru", re.compile(r"[\u0400-\u04ff]")),          # cyrillic
     ("ar", re.compile(r"[\u0600-\u06ff]")),          # arabic
     ("zh", re.compile(r"[\u4e00-\u9fff]")),          # han
@@ -39,7 +40,7 @@ _WORD_RE = re.compile(r"[A-Za-zÀ-ÿ]+")
 
 
 def detect_language(text: str, *, default: str = "en") -> str:
-    """Guess a language code (``zh/ja/ko/ru/ar/fr/de/es/it/pt/en``).
+    """Guess a language code (``zh/ja/ko/th/ru/ar/fr/de/es/it/pt/en``).
 
     ``default`` is returned for empty text or when no signal is found.
     """

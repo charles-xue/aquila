@@ -297,6 +297,7 @@ class AzureTTS(BaseTTS):
             {"id": "en-US-JennyNeural", "name": "Jenny（女）", "lang": "en-US"},
             {"id": "en-GB-SoniaNeural", "name": "Sonia（女 · 英式）", "lang": "en-GB"},
             {"id": "ja-JP-NanamiNeural", "name": "七海（女）", "lang": "ja-JP"},
+            {"id": "th-TH-PremwadeeNeural", "name": "Premwadee（泰语女声）", "lang": "th-TH"},
         ]
 
 

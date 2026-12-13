@@ -11,9 +11,12 @@ testable.  Only one line is added to app.py: ``app.include_router(router)``.
 """
 from __future__ import annotations
 
+import asyncio
+import json
+import time
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -252,3 +255,204 @@ async def asr_transcribe(request: Request, payload: AsrRequest) -> dict[str, Any
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=f"ASR failed: {exc}")
     return result.to_dict()
+
+
+# ---------- progressive streaming ASR WebSocket ----------
+
+_STREAM_STEP_BYTES = 16000 * 2 * 55 // 100   # ~0.55s of 16kHz PCM16 mono
+_STREAM_REUSE_DELTA = 16000 * 2 * 18 // 100  # ~0.18s: reuse latest partial on commit
+_STREAM_MAX_BYTES = 16000 * 2 * 25           # cap single utterance buffer at 25s
+
+
+@router.websocket("/ws/asr/stream")
+async def asr_stream_socket(websocket: WebSocket) -> None:
+    """Progressive streaming ASR over WebSocket.
+
+    Client streams raw binary 16 kHz mono PCM16 frames and JSON control frames:
+      - {"type": "config", "language": "zh"}
+      - {"type": "commit"}  -> finalise current utterance and reset buffer
+      - {"type": "reset"}   -> discard buffered audio
+
+    Server pushes live incremental hypotheses while the user is speaking:
+      - {"type": "partial", "text": "...", "ms": 180}
+      - {"type": "final",   "text": "...", "ms": 210}
+    """
+    await websocket.accept()
+    mgr = getattr(websocket.app.state, "asr_manager", None)
+    if mgr is None or not mgr.capability().get("available"):
+        await websocket.send_json({"type": "error", "message": "server ASR unavailable"})
+        await websocket.close(code=1011)
+        return
+
+    language = "auto"
+    send_lock = asyncio.Lock()
+
+    async def safe_send(payload: dict[str, Any]) -> None:
+        async with send_lock:
+            await websocket.send_json(payload)
+
+    # Fast path: true frame-by-frame streaming ASR (e.g. sherpa-onnx Zipformer).
+    stream_factory = getattr(mgr.provider, "create_stream", None)
+    if callable(stream_factory):
+        try:
+            sess = await stream_factory()
+        except Exception as exc:  # noqa: BLE001
+            await safe_send({"type": "error", "message": str(exc)})
+            await websocket.close(code=1011)
+            return
+
+        last_text = ""
+        try:
+            while True:
+                msg = await websocket.receive()
+                if msg.get("type") == "websocket.disconnect":
+                    break
+                raw_bytes = msg.get("bytes")
+                if raw_bytes:
+                    started = time.perf_counter()
+                    text, is_ep = await asyncio.to_thread(sess.accept_pcm16, raw_bytes)
+                    ms = round((time.perf_counter() - started) * 1000)
+                    if is_ep:
+                        final_text = text or last_text
+                        last_text = ""
+                        if final_text:
+                            await safe_send({"type": "final", "text": final_text, "ms": ms})
+                    elif text and text != last_text:
+                        last_text = text
+                        await safe_send({"type": "partial", "text": text, "ms": ms})
+                    continue
+
+                raw_text = msg.get("text")
+                if not raw_text:
+                    continue
+                try:
+                    ctrl = json.loads(raw_text)
+                except (json.JSONDecodeError, TypeError):
+                    continue
+                if not isinstance(ctrl, dict):
+                    continue
+                kind = ctrl.get("type")
+                if kind == "config":
+                    if ctrl.get("language"):
+                        language = str(ctrl["language"]).strip()
+                    await safe_send({"type": "ready", "language": language, "streaming": True})
+                elif kind == "reset":
+                    await asyncio.to_thread(sess.reset)
+                    last_text = ""
+                elif kind == "commit":
+                    started = time.perf_counter()
+                    final_text = (await asyncio.to_thread(sess.commit)) or last_text
+                    last_text = ""
+                    await safe_send({
+                        "type": "final",
+                        "text": final_text,
+                        "ms": round((time.perf_counter() - started) * 1000),
+                    })
+        except WebSocketDisconnect:
+            pass
+        return
+
+    # Fallback path: sliding-window streaming over batch ASR (e.g. faster-whisper).
+    buf = bytearray()
+    last_decoded_len = 0
+    last_partial_text = ""
+    partial_task: asyncio.Task | None = None
+
+    async def run_partial(snapshot: bytes, snapshot_len: int, lang: str) -> None:
+        nonlocal last_decoded_len, last_partial_text
+        started = time.perf_counter()
+        try:
+            res: Transcript = await mgr.transcribe(snapshot, language=lang)
+            text = (res.text or "").strip()
+            last_decoded_len = snapshot_len
+            if text and text != last_partial_text:
+                last_partial_text = text
+                await safe_send({
+                    "type": "partial",
+                    "text": text,
+                    "ms": round((time.perf_counter() - started) * 1000),
+                })
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            await safe_send({"type": "error", "message": str(exc)})
+
+    def cancel_partial() -> None:
+        nonlocal partial_task
+        if partial_task is not None and not partial_task.done():
+            partial_task.cancel()
+        partial_task = None
+
+    try:
+        while True:
+            msg = await websocket.receive()
+            if msg.get("type") == "websocket.disconnect":
+                break
+
+            raw_bytes = msg.get("bytes")
+            if raw_bytes:
+                buf.extend(raw_bytes)
+                if len(buf) > _STREAM_MAX_BYTES:
+                    del buf[: len(buf) - _STREAM_MAX_BYTES]
+                if (
+                    len(buf) - last_decoded_len >= _STREAM_STEP_BYTES
+                    and (partial_task is None or partial_task.done())
+                ):
+                    snap = bytes(buf)
+                    partial_task = asyncio.create_task(run_partial(snap, len(snap), language))
+                continue
+
+            raw_text = msg.get("text")
+            if not raw_text:
+                continue
+            try:
+                ctrl = json.loads(raw_text)
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if not isinstance(ctrl, dict):
+                continue
+            kind = ctrl.get("type")
+
+            if kind == "config":
+                if ctrl.get("language"):
+                    language = str(ctrl["language"]).strip()
+                await safe_send({"type": "ready", "language": language})
+            elif kind == "reset":
+                cancel_partial()
+                buf.clear()
+                last_decoded_len = 0
+                last_partial_text = ""
+            elif kind == "commit":
+                started = time.perf_counter()
+                if partial_task is not None and not partial_task.done():
+                    # If the in-flight partial already covers almost all audio,
+                    # let it finish and reuse its result instead of decoding twice.
+                    if len(buf) - last_decoded_len <= _STREAM_STEP_BYTES + _STREAM_REUSE_DELTA:
+                        try:
+                            await partial_task
+                        except asyncio.CancelledError:
+                            pass
+                    else:
+                        cancel_partial()
+                partial_task = None
+
+                final_text = last_partial_text
+                if len(buf) >= 3200 and (not final_text or len(buf) - last_decoded_len > _STREAM_REUSE_DELTA):
+                    try:
+                        res = await mgr.transcribe(bytes(buf), language=language)
+                        final_text = (res.text or "").strip() or final_text
+                    except Exception as exc:  # noqa: BLE001
+                        await safe_send({"type": "error", "message": str(exc)})
+
+                await safe_send({
+                    "type": "final",
+                    "text": final_text,
+                    "ms": round((time.perf_counter() - started) * 1000),
+                })
+                buf.clear()
+                last_decoded_len = 0
+                last_partial_text = ""
+    except WebSocketDisconnect:
+        pass
+    finally:
+        cancel_partial()

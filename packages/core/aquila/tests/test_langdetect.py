@@ -15,6 +15,7 @@ class DetectLanguageTests(unittest.TestCase):
             "你好世界，今天天气很好": "zh",
             "こんにちは世界です": "ja",
             "안녕하세요 세계": "ko",
+            "สวัสดีครับ วันนี้อากาศดีมาก": "th",
             "Привет мир": "ru",
             "مرحبا بالعالم": "ar",
         }
@@ -42,6 +43,7 @@ class ResolveSourceLangTests(unittest.TestCase):
         self.assertEqual(resolve_source_lang("auto", "你好世界"), "zh")
         self.assertEqual(resolve_source_lang("AUTODETECT", "こんにちは"), "ja")
         self.assertEqual(resolve_source_lang("", "안녕"), "ko")
+        self.assertEqual(resolve_source_lang("auto", "ขอบคุณครับ"), "th")
 
     def test_explicit_code_passthrough(self):
         self.assertEqual(resolve_source_lang("en", "你好"), "en")

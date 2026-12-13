@@ -34,12 +34,12 @@ def _env(name: str) -> str:
 
 # Language codes accepted by the demo front-end -> provider specific codes.
 _ALIYUN_LANG = {
-    "zh": "zh", "en": "en", "ja": "ja", "ko": "ko",
+    "zh": "zh", "en": "en", "ja": "ja", "ko": "ko", "th": "th",
     "fr": "fr", "de": "de", "es": "es", "ru": "ru",
     "ar": "ar", "it": "it", "pt": "pt",
 }
 _BAIDU_LANG = {
-    "zh": "zh", "en": "en", "ja": "jp", "ko": "kor",
+    "zh": "zh", "en": "en", "ja": "jp", "ko": "kor", "th": "th",
     "fr": "fra", "de": "de", "es": "spa", "ru": "ru",
     "ar": "ara", "it": "it", "pt": "pt",
 }
@@ -153,7 +153,7 @@ async def doubao_translate(
     if not api_key:
         raise ProviderUnavailable("AQUILA_DOUBAO_API_KEY 未配置")
 
-    names = {"zh": "中文", "en": "英语", "ja": "日语", "ko": "韩语",
+    names = {"zh": "中文", "en": "英语", "ja": "日语", "ko": "韩语", "th": "泰语",
              "fr": "法语", "de": "德语", "es": "西班牙语", "ru": "俄语"}
     src_name = names.get(source_lang, source_lang)
     tgt_name = names.get(target_lang, target_lang)

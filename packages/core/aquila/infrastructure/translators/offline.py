@@ -14,7 +14,7 @@ from aquila.domain import BaseTranslator
 
 logger = logging.getLogger(__name__)
 
-LANG_MAP = {"zh": "Chinese", "en": "English", "ja": "Japanese", "ko": "Korean"}
+LANG_MAP = {"zh": "Chinese", "en": "English", "ja": "Japanese", "ko": "Korean", "th": "Thai"}
 
 
 class OfflineTranslator(BaseTranslator):

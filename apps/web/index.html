@@ -173,6 +173,11 @@ input[type="range"] { width: 100%; height: 18px; background: transparent; accent
     border: 1px solid var(--line); border-radius: var(--radius); animation: fadeIn 160ms ease;
 }
 .message.original { align-self: flex-start; }
+.message.original.interim {
+    opacity: 0.72;
+    border-style: dashed;
+    border-color: var(--accent);
+}
 .message.translated {
     align-self: flex-end; background: var(--surface-2);
     border-color: var(--line-strong); border-left: 2px solid var(--accent);
@@ -359,6 +364,7 @@ body {
                 <option selected value="zh">中文</option>
                 <option value="ja">日本語</option>
                 <option value="ko">한국어</option>
+                <option value="th">ไทย (泰语)</option>
             </select>
         </div>
         <button class="icon-btn" onclick="swapLangs()" title="交换语言" aria-label="交换语言">
@@ -373,6 +379,7 @@ body {
                 <option value="en">English</option>
                 <option value="ja">日本語</option>
                 <option value="ko">한국어</option>
+                <option value="th">ไทย (泰语)</option>
                 <option value="fr">Français</option>
             </select>
         </div>
@@ -480,8 +487,8 @@ body {
                 <input id="confName" class="grow field-input" placeholder="你的昵称" value="我">
             </div>
             <div class="field-row">
-                <label>我说 <select id="confSource"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
-                <label>对方听到 <select id="confTarget"><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option></select></label>
+                <label>我说 <select id="confSource"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย (泰语)</option></select></label>
+                <label>对方听到 <select id="confTarget"><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย (泰语)</option></select></label>
                 <button class="mini-btn" id="confJoinBtn" onclick="confJoin()">加入房间</button>
                 <button class="mini-btn ghost" onclick="confLeave()">离开</button>
             </div>
@@ -498,8 +505,8 @@ body {
             <h3>翻译质量对比 · 同一句话跑多个服务商，看译文、耗时与术语一致性</h3>
             <div class="field-row">
                 <input id="abText" class="grow field-input" placeholder="输入要对比的句子（如：模型正在运行）">
-                <select id="abFrom"><option value="zh">中文</option><option value="en">English</option></select>
-                <select id="abTo"><option value="en">English</option><option value="zh">中文</option></select>
+                <select id="abFrom"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย (泰语)</option></select>
+                <select id="abTo"><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย (泰语)</option></select>
                 <button class="mini-btn" onclick="abRun()">开始对比</button>
             </div>
             <div class="field-row">
@@ -513,8 +520,8 @@ body {
             <div class="field-row">
                 <input id="glossSrc" class="grow field-input" placeholder="原文术语（如：模型）">
                 <input id="glossDst" class="grow field-input" placeholder="期望译文（如：Model）">
-                <select id="glossFrom"><option value="zh">中文</option><option value="en">English</option></select>
-                <select id="glossTo"><option value="en">English</option><option value="zh">中文</option></select>
+                <select id="glossFrom"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย (泰语)</option></select>
+                <select id="glossTo"><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย (泰语)</option></select>
                 <button class="mini-btn" onclick="glossAdd()">添加</button>
             </div>
             <div class="field-row">
@@ -531,8 +538,8 @@ body {
             <h3>翻译历史 · 可按关键词 / 语言对筛选，点「修正并记住」一键纠错</h3>
             <div class="field-row">
                 <input id="histKeyword" class="grow field-input" placeholder="搜索原文或译文…" onkeypress="if(event.key==='Enter')historyRefresh()">
-                <select id="histSource"><option value="">全部源语言</option><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select>
-                <select id="histTarget"><option value="">全部目标语言</option><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select>
+                <select id="histSource"><option value="">全部源语言</option><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย (泰语)</option></select>
+                <select id="histTarget"><option value="">全部目标语言</option><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="th">ไทย (泰语)</option></select>
                 <button class="mini-btn" onclick="historyRefresh()">搜索</button>
                 <button class="mini-btn ghost" onclick="historyClear()">清空</button>
             </div>
@@ -673,9 +680,38 @@ body {
                 option.textContent = voice.name;
                 voiceSelect.appendChild(option);
             });
+            syncVoiceToTargetLang();
             
             updateStatus(`已切换到 ${provider} 语音`, 'success');
             updateTTSCredentials(provider);
+        }
+
+        // Automatically pick a TTS voice matching the selected target language
+        // (e.g. selecting Thai -> Premwadee) when available in the current provider.
+        function syncVoiceToTargetLang() {
+            const voiceSelect = document.getElementById('voiceSelect');
+            const target = (document.getElementById('targetLang').value || '').toLowerCase();
+            if (!voiceSelect || !target || !availableVoices.length) return;
+            const current = availableVoices.find(v => v.id === voiceSelect.value);
+            if (current && (current.lang || '').toLowerCase().startsWith(target)) return;
+            const matched = availableVoices.find(v => (v.lang || '').toLowerCase().startsWith(target));
+            if (matched) voiceSelect.value = matched.id;
+        }
+
+        function swapLangs() {
+            const src = document.getElementById('sourceLang');
+            const tgt = document.getElementById('targetLang');
+            if (!src || !tgt || src.value === 'auto') return;
+            const prevSrc = src.value;
+            const prevTgt = tgt.value;
+            if ([...src.options].some(o => o.value === prevTgt) &&
+                [...tgt.options].some(o => o.value === prevSrc)) {
+                src.value = prevTgt;
+                tgt.value = prevSrc;
+                if (recognition) recognition.lang = recognitionLang();
+                syncVoiceToTargetLang();
+                sendWSConfig();
+            }
         }
 
         // Show credential inputs relevant to the selected cloud provider
@@ -793,9 +829,12 @@ body {
 
         // Web Speech API 不接受 lang="auto"；自动检测时用浏览器语言做识别，
         // 真正的源语言判定交给后端 detect_language（翻译仍传 auto）。
+        const SPEECH_LANG_MAP = {
+            zh: 'zh-CN', en: 'en-US', ja: 'ja-JP', ko: 'ko-KR', th: 'th-TH', fr: 'fr-FR'
+        };
         function recognitionLang() {
             const v = document.getElementById('sourceLang').value;
-            if (v && v !== 'auto') return v;
+            if (v && v !== 'auto') return SPEECH_LANG_MAP[v] || v;
             return (navigator.language || 'zh-CN');
         }
 
@@ -834,13 +873,18 @@ body {
             recognition.onresult = (event) => {
                 const results = event.results;
                 const lastResult = results[results.length - 1];
-                
+                const text = (lastResult[0] && lastResult[0].transcript || '').trim();
+                if (!text) return;
                 if (lastResult.isFinal) {
-                    const text = lastResult[0].transcript.trim();
-                    if (text) {
-                        console.log('Recognized:', text);
-                        translateText(text);
-                    }
+                    console.log('Recognized:', text);
+                    clearInterimMessage();
+                    updateStatus('正在录音…', 'success');
+                    translateText(text);
+                } else {
+                    // Show progressive interim text right in the chat area.
+                    updateInterimMessage(text);
+                    const preview = text.length > 36 ? text.slice(-36) + '…' : text;
+                    updateStatus('识别中：' + preview, 'success');
                 }
             };
 
@@ -866,12 +910,45 @@ body {
             };
         }
 
-        // ---------- Server-side ASR (PCM16 capture -> /asr/transcribe) ----------
+        // ---------- Progressive Server-side ASR (WebSocket /ws/asr/stream) ----------
         let serverAsrReady = false;
         let audioCtx = null;
         let micStream = null;
         let procNode = null;
-        let pcmChunks = [];
+        let asrWs = null;
+        let vadHeardSpeech = false;
+        let vadSilentMs = 0;
+        let interimEl = null;
+
+        // Client-side RMS energy thresholds for continuous progressive endpointing.
+        const VAD_SPEECH_RMS = 0.015;
+        const VAD_SILENCE_COMMIT_MS = 750;
+
+        function updateInterimMessage(text) {
+            const messages = document.getElementById('messages');
+            if (!messages) return;
+            if (!interimEl) {
+                interimEl = document.createElement('div');
+                interimEl.className = 'message original interim';
+                const label = document.createElement('div');
+                label.className = 'label';
+                label.textContent = '原文 · 识别中…';
+                const body = document.createElement('div');
+                body.className = 'text';
+                interimEl.appendChild(label);
+                interimEl.appendChild(body);
+                messages.appendChild(interimEl);
+            }
+            interimEl.querySelector('.text').textContent = text;
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function clearInterimMessage() {
+            if (interimEl && interimEl.parentNode) {
+                interimEl.parentNode.removeChild(interimEl);
+            }
+            interimEl = null;
+        }
 
         async function initServerAsr() {
             try {
@@ -882,7 +959,7 @@ body {
                     const rb = document.getElementById('recordBtn');
                     if (rb) {
                         rb.classList.remove('unavailable');
-                        rb.title = '服务端语音识别（本地 Whisper）';
+                        rb.title = '渐进式语音识别（本地 Whisper 流式）';
                     }
                     console.log('[ASR] server ready:', cap);
                 }
@@ -911,13 +988,43 @@ body {
             return out;
         }
 
-        function bytesToBase64(bytes) {
-            let bin = '';
-            const chunk = 0x8000;
-            for (let i = 0; i < bytes.length; i += chunk) {
-                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-            }
-            return btoa(bin);
+        function openAsrStreamSocket() {
+            return new Promise((resolve, reject) => {
+                const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const sock = new WebSocket(`${proto}//${window.location.host}/ws/asr/stream`);
+                sock.binaryType = 'arraybuffer';
+                sock.onopen = () => {
+                    sock.send(JSON.stringify({
+                        type: 'config',
+                        language: document.getElementById('sourceLang').value || 'auto'
+                    }));
+                    resolve(sock);
+                };
+                sock.onerror = () => reject(new Error('ASR WebSocket 连接失败'));
+                sock.onmessage = (ev) => {
+                    let msg;
+                    try { msg = JSON.parse(ev.data); } catch (_) { return; }
+                    if (msg.type === 'partial' && msg.text) {
+                        updateInterimMessage(msg.text);
+                        const preview = msg.text.length > 32 ? msg.text.slice(-32) + '…' : msg.text;
+                        updateStatus(`识别中 (${msg.ms || 0}ms)：${preview}`, 'success');
+                    } else if (msg.type === 'final') {
+                        clearInterimMessage();
+                        const text = (msg.text || '').trim();
+                        if (text) {
+                            updateStatus(isRecording ? `正在持续识别… (${msg.ms || 0}ms)` : `识别完成 (${msg.ms || 0}ms)`, 'success');
+                            translateText(text);
+                        } else if (!isRecording) {
+                            updateStatus('未识别到语音内容', 'error');
+                        }
+                    } else if (msg.type === 'error') {
+                        updateStatus('识别错误：' + (msg.message || 'unknown'), 'error');
+                    }
+                };
+                sock.onclose = () => {
+                    if (asrWs === sock) asrWs = null;
+                };
+            });
         }
 
         async function startServerRecording() {
@@ -933,14 +1040,51 @@ body {
                 updateStatus('麦克风权限被拒绝，请在浏览器地址栏允许后重试', 'error');
                 return false;
             }
+            try {
+                asrWs = await openAsrStreamSocket();
+            } catch (e) {
+                if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+                updateStatus('无法连接流式识别服务：' + e.message, 'error');
+                return false;
+            }
+
             const AC = window.AudioContext || window.webkitAudioContext;
             audioCtx = new AC({ sampleRate: 16000 });
             const src = audioCtx.createMediaStreamSource(micStream);
-            procNode = audioCtx.createScriptProcessor(4096, 1, 1);
-            pcmChunks = [];
+            procNode = audioCtx.createScriptProcessor(2048, 1, 1);
+            vadHeardSpeech = false;
+            vadSilentMs = 0;
+
             procNode.onaudioprocess = (ev) => {
+                if (!audioCtx || !asrWs || asrWs.readyState !== WebSocket.OPEN) return;
                 const ch = ev.inputBuffer.getChannelData(0);
-                pcmChunks.push(floatToPcm16(resampleTo16k(ch, audioCtx.sampleRate)));
+                let sum = 0;
+                for (let i = 0; i < ch.length; i++) sum += ch[i] * ch[i];
+                const rms = Math.sqrt(sum / ch.length);
+                const chunkMs = (ch.length / audioCtx.sampleRate) * 1000;
+
+                if (rms >= VAD_SPEECH_RMS) {
+                    if (!vadHeardSpeech) {
+                        // Barge-in: stop TTS immediately when user starts speaking.
+                        stopSpeaking();
+                    }
+                    vadHeardSpeech = true;
+                    vadSilentMs = 0;
+                }
+
+                // Only stream audio while speech is active (avoids decoding silence).
+                if (vadHeardSpeech) {
+                    const pcm = floatToPcm16(resampleTo16k(ch, audioCtx.sampleRate));
+                    asrWs.send(pcm.buffer);
+                    if (rms < VAD_SPEECH_RMS) {
+                        vadSilentMs += chunkMs;
+                        if (vadSilentMs >= VAD_SILENCE_COMMIT_MS) {
+                            vadHeardSpeech = false;
+                            vadSilentMs = 0;
+                            asrWs.send(JSON.stringify({ type: 'commit' }));
+                        }
+                    }
+                }
             };
             src.connect(procNode);
             procNode.connect(audioCtx.destination); // 部分浏览器需连到 destination 才触发回调
@@ -956,43 +1100,23 @@ body {
             if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
             if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
 
-            let total = 0;
-            for (const c of pcmChunks) total += c.length;
-            if (total < 1600) { pcmChunks = []; updateStatus('录音太短，未发送', 'error'); return; }
-            const pcm = new Int16Array(total);
-            let off = 0;
-            for (const c of pcmChunks) { pcm.set(c, off); off += c.length; }
-            pcmChunks = [];
-
-            updateStatus('正在识别语音…', '');
-            try {
-                const resp = await fetch('/asr/transcribe', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        audio_b64: bytesToBase64(new Uint8Array(pcm.buffer)),
-                        language: document.getElementById('sourceLang').value || 'auto'
-                    })
-                });
-                if (!resp.ok) {
-                    const d = await resp.json().catch(() => ({}));
-                    throw new Error(d.detail || ('HTTP ' + resp.status));
-                }
-                const data = await resp.json();
-                const text = (data.text || '').trim();
-                if (text) {
-                    updateStatus('识别完成', 'success');
-                    translateText(text);
+            if (asrWs && asrWs.readyState === WebSocket.OPEN) {
+                const sock = asrWs;
+                if (vadHeardSpeech) {
+                    updateStatus('正在完成识别…', '');
+                    sock.send(JSON.stringify({ type: 'commit' }));
+                    setTimeout(() => { try { sock.close(); } catch (_) {} }, 1500);
                 } else {
-                    updateStatus('未识别到语音内容', 'error');
+                    clearInterimMessage();
+                    sock.close();
+                    updateStatus('录音已停止', 'success');
                 }
-            } catch (e) {
-                console.error('[ASR] transcribe failed', e);
-                // 服务端识别不可用时自动回退到浏览器 Web Speech，避免卡死。
-                serverAsrReady = false;
-                if (!recognition) { try { initSpeechRecognition(); } catch (_) {} }
-                updateStatus('服务端识别失败，已切回浏览器识别（' + e.message + '）', 'error');
+            } else {
+                clearInterimMessage();
+                updateStatus('录音已停止', 'success');
             }
+            vadHeardSpeech = false;
+            vadSilentMs = 0;
         }
 
         // Toggle recording
@@ -1000,7 +1124,6 @@ body {
             const btn = document.getElementById('recordBtn');
             if (serverAsrReady) {
                 if (isRecording) {
-                    updateStatus('识别中…', '');
                     stopServerRecording();
                 } else {
                     updateStatus('正在请求麦克风权限…', '');
@@ -1008,7 +1131,7 @@ body {
                         if (ready) {
                             isRecording = true;
                             btn.classList.add('recording');
-                            updateStatus('正在录音…（再点一次结束并识别）', 'success');
+                            updateStatus('正在持续识别…（边说边出字，停顿自动翻译）', 'success');
                         }
                     });
                 }
@@ -1169,9 +1292,14 @@ body {
         // and currentAudio is always stopped (and its blob URL freed) first.
         let currentAudio = null;
         let currentAudioUrl = null;
+        let currentTtsAbort = null;
         let speakSeq = 0;
 
         function stopAudio() {
+            if (currentTtsAbort) {
+                try { currentTtsAbort.abort(); } catch (_) {}
+                currentTtsAbort = null;
+            }
             if (currentAudio) {
                 try { currentAudio.pause(); } catch (_) {}
                 try { currentAudio.currentTime = 0; } catch (_) {}
@@ -1207,6 +1335,85 @@ body {
             }
         }
 
+        // Progressive MSE streaming player: starts playing the first MP3 chunk
+        // immediately as bytes arrive from /tts/stream instead of waiting for EOS.
+        async function playAudioStreamMSE(response, seq) {
+            if (seq !== speakSeq) return;
+            // speakText() already stopped prior audio/fetches; do not abort our own fetch here.
+            if (currentAudio) {
+                try { currentAudio.pause(); } catch (_) {}
+                currentAudio = null;
+            }
+            if (currentAudioUrl) {
+                try { URL.revokeObjectURL(currentAudioUrl); } catch (_) {}
+                currentAudioUrl = null;
+            }
+            const ms = new MediaSource();
+            currentAudioUrl = URL.createObjectURL(ms);
+            currentAudio = new Audio(currentAudioUrl);
+            const audioEl = currentAudio;
+            audioEl.onended = () => {
+                if (currentAudio === audioEl) { stopAudio(); }
+            };
+
+            const reader = response.body.getReader();
+            const queue = [];
+            let sb = null;
+            let streamDone = false;
+
+            const pump = () => {
+                if (!sb || sb.updating || seq !== speakSeq) return;
+                if (queue.length > 0) {
+                    try {
+                        sb.appendBuffer(queue.shift());
+                    } catch (e) {
+                        console.warn('MSE appendBuffer failed:', e);
+                    }
+                } else if (streamDone && ms.readyState === 'open') {
+                    try { ms.endOfStream(); } catch (_) {}
+                }
+            };
+
+            ms.addEventListener('sourceopen', () => {
+                if (seq !== speakSeq) return;
+                try {
+                    sb = ms.addSourceBuffer('audio/mpeg');
+                    sb.addEventListener('updateend', pump);
+                    pump();
+                } catch (e) {
+                    console.warn('MSE SourceBuffer init failed:', e);
+                }
+            }, { once: true });
+
+            const p = audioEl.play();
+            if (p && typeof p.catch === 'function') {
+                p.catch((e) => console.warn('audio play blocked:', e));
+            }
+
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (seq !== speakSeq) {
+                        try { reader.cancel(); } catch (_) {}
+                        return;
+                    }
+                    if (done) {
+                        streamDone = true;
+                        pump();
+                        break;
+                    }
+                    if (value && value.byteLength) {
+                        queue.push(value);
+                        pump();
+                    }
+                }
+            } catch (e) {
+                if (e && e.name !== 'AbortError') {
+                    console.warn('TTS stream read error:', e);
+                }
+            }
+        }
+
         // Text to Speech
         async function speakText(text) {
             if (!text) return;
@@ -1229,10 +1436,17 @@ body {
                 if (matchedVoice) utterance.voice = matchedVoice;
                 synthesis.speak(utterance);
             } else {
+                const useStream = provider === 'edge'
+                    && typeof window.MediaSource !== 'undefined'
+                    && MediaSource.isTypeSupported('audio/mpeg');
+                const endpoint = useStream ? '/tts/stream' : '/tts';
+                const ctrl = new AbortController();
+                currentTtsAbort = ctrl;
                 try {
-                    const response = await fetch('/tts', {
+                    const response = await fetch(endpoint, {
                         method: 'POST',
                         headers: {'Content-Type': 'application/json'},
+                        signal: ctrl.signal,
                         body: JSON.stringify({
                             text: text,
                             provider: provider,
@@ -1245,7 +1459,12 @@ body {
                     // 失败响应现在是 4xx/5xx + JSON，绝不能当音频播放。
                     const contentType = response.headers.get('content-type') || '';
                     if (response.ok && contentType.includes('audio')) {
-                        playAudioBlob(await response.blob(), seq);
+                        const cacheHit = response.headers.get('X-TTS-Cache') === 'hit';
+                        if (useStream && !cacheHit && response.body) {
+                            await playAudioStreamMSE(response, seq);
+                        } else {
+                            playAudioBlob(await response.blob(), seq);
+                        }
                     } else {
                         if (seq !== speakSeq) return;
                         let detail = '';
@@ -1254,6 +1473,7 @@ body {
                         speakTextWithBrowser(text);   // fallback to browser TTS
                     }
                 } catch (e) {
+                    if (e && e.name === 'AbortError') return;
                     if (seq !== speakSeq) return;
                     console.error('TTS error:', e);
                     speakTextWithBrowser(text);
@@ -1281,14 +1501,23 @@ body {
             }
         }
 
-        // Update language selections — also push to the live socket.
+        // Update language selections — also push to the live socket & active ASR stream.
         document.getElementById('sourceLang').onchange = function() {
             if (recognition) {
                 recognition.lang = recognitionLang();
             }
+            if (asrWs && asrWs.readyState === WebSocket.OPEN) {
+                asrWs.send(JSON.stringify({
+                    type: 'config',
+                    language: this.value || 'auto'
+                }));
+            }
             sendWSConfig();
         };
-        document.getElementById('targetLang').onchange = sendWSConfig;
+        document.getElementById('targetLang').onchange = function() {
+            syncVoiceToTargetLang();
+            sendWSConfig();
+        };
 
         // ============ Tab switching ============
         function switchTab(name) {

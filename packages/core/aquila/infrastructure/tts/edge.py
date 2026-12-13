@@ -30,6 +30,8 @@ EDGE_VOICES: List[dict] = [
     {"id": "en-AU-NatashaNeural", "name": "Natasha（澳式女声）", "lang": "en-AU"},
     {"id": "ja-JP-NanamiNeural", "name": "七海（日语女声）", "lang": "ja-JP"},
     {"id": "ko-KR-SunHiNeural", "name": "Sun-Hi（韩语女声）", "lang": "ko-KR"},
+    {"id": "th-TH-PremwadeeNeural", "name": "Premwadee（泰语女声）", "lang": "th-TH"},
+    {"id": "th-TH-NiwatNeural", "name": "Niwat（泰语男声）", "lang": "th-TH"},
 ]
 
 _DEFAULT_VOICE = "zh-CN-XiaoxiaoNeural"

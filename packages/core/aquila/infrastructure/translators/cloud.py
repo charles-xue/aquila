@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 # Language code mapping for MyMemory
 LANG_MAP = {
-    "zh": "zh-CN", "en": "en", "ja": "ja", "ko": "ko", "fr": "fr",
+    "zh": "zh-CN", "en": "en", "ja": "ja", "ko": "ko", "th": "th", "fr": "fr",
     "de": "de", "es": "es", "ru": "ru", "ar": "ar", "it": "it", "pt": "pt",
 }
 
@@ -151,6 +151,7 @@ class CloudTranslator(BaseTranslator):
             {"code": "en", "name": "English"},
             {"code": "ja", "name": "日本語"},
             {"code": "ko", "name": "한국어"},
+            {"code": "th", "name": "ไทย (泰语)"},
             {"code": "fr", "name": "Français"},
             {"code": "de", "name": "Deutsch"},
             {"code": "es", "name": "Español"},

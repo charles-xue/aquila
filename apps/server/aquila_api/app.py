@@ -10,7 +10,7 @@ import time
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from aquila.domain.ab_compare import compare_translations
@@ -305,6 +305,14 @@ async def cache_clear():
     if tts_manager.cache is not None:
         await tts_manager.cache.clear()
     return {"ok": True}
+
+
+@app.on_event("startup")
+async def on_startup():
+    # Preload configured server-side ASR (e.g. faster-whisper) in the background
+    # so the first voice utterance does not pay cold-start model loading latency.
+    if app.state.asr_manager.capability().get("available"):
+        asyncio.create_task(app.state.asr_manager.preload())
 
 
 @app.on_event("shutdown")
@@ -890,6 +898,90 @@ async def synthesize_speech(request: TTSRequest):
         content=audio_data,
         media_type=tts_manager.content_type_for(request.provider),
         headers={"X-TTS-Cache": cache_status},
+    )
+
+
+@app.post("/tts/stream")
+async def synthesize_speech_stream(request: TTSRequest):
+    """Progressive streaming TTS endpoint (chunked audio/mpeg).
+
+    Streams audio chunks as soon as the upstream provider yields them (e.g.
+    Edge Neural TTS WebSocket), cutting time-to-first-audio dramatically
+    compared to waiting for full-sentence synthesis. Cached hits stream
+    immediately; cache misses stream live and populate the cache on completion.
+    """
+    if request.provider == "webspeech":
+        raise HTTPException(status_code=400, detail="webspeech is handled client-side")
+    if request.provider not in tts_manager.providers:
+        raise HTTPException(status_code=400, detail=f"unknown TTS provider: {request.provider}")
+    text = (request.text or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="text must not be empty")
+
+    prosody = Prosody.from_request(request.prosody)
+
+    # Non-edge providers fall back to buffered single-shot streaming.
+    if request.provider != "edge":
+        audio_data, cache_status = await tts_manager.synthesize_with_status(
+            text, request.voice, request.credentials,
+            provider_name=request.provider, prosody=prosody,
+        )
+        if not audio_data:
+            raise HTTPException(status_code=502, detail="TTS synthesis failed")
+        return Response(
+            content=audio_data,
+            media_type=tts_manager.content_type_for(request.provider),
+            headers={"X-TTS-Cache": cache_status},
+        )
+
+    from aquila.infrastructure.tts.cache import AudioCache
+    from aquila.infrastructure.tts.stream import EdgeStreamTTS
+
+    cache_key = AudioCache.make_key("edge", request.voice, text, prosody, request.credentials)
+    if tts_manager.cache is not None:
+        cached = await tts_manager.cache.get(cache_key)
+        if cached is not None:
+            return Response(
+                content=cached,
+                media_type="audio/mpeg",
+                headers={"X-TTS-Cache": "hit"},
+            )
+
+    streamer = EdgeStreamTTS(prosody=prosody)
+    if not streamer.available():
+        raise HTTPException(status_code=503, detail="edge-tts is not installed")
+
+    async def audio_chunks():
+        collected = bytearray()
+        started = time.perf_counter()
+        ok = False
+        try:
+            async for chunk in streamer.stream(text, request.voice, prosody=prosody):
+                if chunk:
+                    collected.extend(chunk)
+                    yield chunk
+            ok = len(collected) > 0
+            if ok and tts_manager.cache is not None:
+                await tts_manager.cache.set(cache_key, bytes(collected))
+        except Exception as exc:
+            logger.warning("Streaming TTS error: %s", exc)
+            raise
+        finally:
+            metrics.record_call(
+                "tts:edge-stream",
+                (time.perf_counter() - started) * 1000,
+                ok,
+                chars_in=len(text),
+                kind="tts",
+            )
+
+    return StreamingResponse(
+        audio_chunks(),
+        media_type="audio/mpeg",
+        headers={
+            "X-TTS-Cache": "miss",
+            "Cache-Control": "no-cache",
+        },
     )
 
 

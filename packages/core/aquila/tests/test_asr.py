@@ -63,6 +63,15 @@ class FasterWhisperTests(unittest.TestCase):
         a = FasterWhisperASR()
         self.assertEqual(a.available(), a.capability()["available"])
 
+    def test_defaults_and_language_normalization(self):
+        a = FasterWhisperASR(model_size="tiny")
+        self.assertEqual(a.beam_size, 1)
+        self.assertEqual(a.capability()["beam_size"], 1)
+        self.assertIsNone(FasterWhisperASR._normalize_language("auto"))
+        self.assertIsNone(FasterWhisperASR._normalize_language(""))
+        self.assertEqual(FasterWhisperASR._normalize_language("th-TH"), "th")
+        self.assertEqual(FasterWhisperASR._normalize_language("zh-CN"), "zh")
+
 
 class AsrManagerTests(unittest.TestCase):
     def test_default_none(self):

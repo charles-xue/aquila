@@ -1,4 +1,4 @@
-# Aquila · 实时翻译耳机 Demo
+# Aquila · 实时翻译耳机
 
 一个低延迟的实时翻译系统，支持云端翻译和离线翻译两种模式。
 
@@ -18,6 +18,9 @@
 - **同传会话持久化**：房间结束后自动落库，支持会话列表、双语回看与 SRT 导出（服务重启不丢）
 - **术语表 CSV 批量导入/导出**：真实会议的大批术语可一次导入（带逐行校验与错误提示）
 - **运行看板**：缓存命中率、平均延迟、失败率、各 provider 表现的累计快照
+- **流式 TTS**（`POST /tts/stream`）：Edge 神经语音边合成边以 `audio/mpeg` 分块下发，缓存命中即时流式返回，未命中则实时流式合成并在完成时回填缓存；非 Edge provider 自动降级为单块缓冲流式。相较整句合成首包延迟更低
+- **流式语音识别**（`WS /ws/asr/stream`）：PCM16 音频帧上行，服务端 faster-whisper 滚动产出 `partial`/`final` 识别结果（支持 `config` 切语言、`commit` 成句、`reset` 丢弃缓冲），迟到音频帧会复用最近 partial，供低延迟字幕/同传场景使用
+- **语言自动检测扩展**：`guess_language` 新增泰语/俄语/阿拉伯语等语系识别（zh/ja/ko/th/ru/ar/fr/de/es/it/pt/en），流式 ASR 与路由共用
 
 ## 快速开始
 
@@ -165,6 +168,8 @@ pip install -r requirements.txt
 | `POST /api/device-intent/parse` · `/parse-many` · `GET /catalog` | 设备控制意图解析（只解析不执行） |
 | `POST /voice-trace/analyze` · `GET /voice-trace/capability` | 语音会话时间线回放与阶段耗时/瓶颈分析 |
 | `GET /asr/capability` · `POST /asr/transcribe` | 服务端 ASR 能力查询与转录（默认未启用） |
+| `WS /ws/asr/stream` | 流式 ASR：上行 PCM16 二进制帧，控制帧 `{type:config,language}` / `{type:commit}` / `{type:reset}`，下行 `{type:partial\|final,text,ms}` 与 `ready`/`error` |
+| `POST /tts/stream` | 流式 TTS：请求体同 `/tts`，返回 `StreamingResponse` 分块音频（`audio/mpeg` 等），Edge 实时分块、其余 provider 缓冲单块 |
 
 ## 安全与云端配置
 
@@ -176,6 +181,7 @@ pip install -r requirements.txt
 | `AQUILA_DOUBAO_API_KEY` / `AQUILA_DOUBAO_ENDPOINT` / `AQUILA_DOUBAO_MODEL` | 豆包（火山方舟）OpenAI 兼容接口（会议纪要与 `/ws/voice` 对话模式共用） | 空 |
 | `AQUILA_DIALOGUE_MODEL` / `AQUILA_DIALOGUE_ENDPOINT` | 对话模式单独覆盖模型/端点（优先于上面），默认小模型 `doubao-lite-32k` | 空 |
 | `AQUILA_ASR_ENGINE` / `AQUILA_ASR_MODEL` | 服务端 ASR 引擎与模型；`faster-whisper` 需另装依赖，默认 `none` 不启用 | `none` / `base` |
+| `AQUILA_ASR_BEAM_SIZE` / `AQUILA_ASR_CPU_THREADS` | 服务端 ASR 解码 beam 宽与 CPU 线程数（0 = 自动取 `min(8, cpu_count)`）；用于延迟/精度权衡 | `1` / 自动 |
 | `AQUILA_CACHE_SIZE` / `AQUILA_TRANSLATE_RETRIES` | 翻译缓存容量与重试次数 | `512` / `2` |
 | `AQUILA_CORS_ORIGINS` | 允许的前端来源，逗号分隔；显式 `*` 才放开所有来源 | 仅 localhost:8002 |
 | `AQUILA_API_TOKEN` | 设置后 `/translate`、`/languages`、`/tts*`、`/ws/translate` 与 `/ws/voice` 需携带令牌（`X-Aquila-Token` / Bearer / `?token=`）；静态页面保持开放 | 空（本机零配置） |

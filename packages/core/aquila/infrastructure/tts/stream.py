@@ -48,14 +48,20 @@ class EdgeStreamTTS(BaseStreamTTS):
             return False
 
     async def stream(
-        self, text: str, voice: str = "default", *, language: str = ""
+        self,
+        text: str,
+        voice: str = "default",
+        *,
+        language: str = "",
+        prosody: Prosody | None = None,
     ) -> AsyncIterator[bytes]:
         if not text or not text.strip():
             return
         if not voice or voice == "default":
             voice = _DEFAULT_VOICE
         Communicate = self._load()
-        comm = Communicate(text, voice, **self._prosody.to_edge_kwargs())
+        active_prosody = prosody or self._prosody
+        comm = Communicate(text, voice, **active_prosody.to_edge_kwargs())
         async for chunk in comm.stream():
             if chunk.get("type") == "audio" and chunk.get("data"):
                 yield bytes(chunk["data"])
