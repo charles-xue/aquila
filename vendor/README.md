@@ -1,45 +1,44 @@
-# vendor/ — 本地依赖源码（只读）
+# Vendor · 只读上游参考
 
-本目录预留给上游第三方源码，与 Polaris 的 `vendor/vnpy/` 语义一致：
-放入的都是**只读**的外部依赖源码，默认不修改、不提交改动。
+本目录存放**只读**的竞品 / 同类开源源码，与 Polaris 的 `vendor/vnpy/` 语义一致：
+仅作实现参考，**不修改、不并入自研代码**。Aquila 自身依赖由顶层 `requirements.txt` 声明。
 
-Aquila 通过 `requirements.txt` 声明 PyPI 依赖（fastapi / uvicorn / httpx / edge-tts /
-argostranslate）。本目录存放两类**只读**竞品/同类源码，仅作实现参考，不并入自研代码。
+所有仓库均为浅克隆或 CDN 拉取，嵌套 `.git` 已改名 `.git.bak-nested`，原始 LICENSE 完整保留。
+每个目录的 `SOURCE.json` 记录来源、分支、同步方式与文件数。
+同步工具：`scripts/vendor_sync.py`（`git clone --depth 1` 优先，jsDelivr CDN 兜底；`--only <name>` 可单个同步）。
 
-所有仓库均为浅克隆，嵌套 `.git` 已改名 `.git.bak-nested`，原始 LICENSE 完整保留。
-同步工具：`scripts/vendor_sync.py`（GitHub 直连被 SNI 阻断时，用 jsDelivr CDN 兜底）。
-
-## references/（实时语音链路）
+## 实时语音链路（VAD / 流式识别）
 
 | 目录 | 来源 | LICENSE | 可参考的点 | 边界 |
 |------|------|---------|-----------|------|
-| `RealtimeSTT/` | koljaB/RealtimeSTT | Apache-2.0 | VAD(WebRTC+Silero)、实时增量转写、唤醒词、外部 PCM 流 `feed_audio()`、FastAPI WebSocket 服务端、会话隔离与共享推理资源 | 引擎/模型各有独立许可（faster-whisper MIT、pyannote CC-BY-4.0 需署名），商用前逐个核对。仅借鉴链路设计 |
+| `references/RealtimeSTT/` | koljaB/RealtimeSTT | Apache-2.0 | VAD(WebRTC+Silero)、实时增量转写、唤醒词、外部 PCM 流 `feed_audio()`、FastAPI WebSocket 服务端、会话隔离与共享推理资源 | 各 ASR 引擎另有独立许可（faster-whisper MIT、pyannote CC-BY-4.0 需署名），商用前逐个核对；仅借鉴链路设计 |
 
-## 低成本语音硬件参考
-
-| 目录 | 来源 | LICENSE | 可参考的点 | 边界 |
-|------|------|---------|-----------|------|
-| `78-xiaozhi-esp32/` | 78/xiaozhi-esp32 | MIT | 轻量终端 + 云端智能；`hello/listen/abort/stt/tts` JSON 控制帧；同一条 WebSocket 复用二进制音频；Opus、AEC、设备状态机与 MCP | 仅作只读参考。Aquila 当前独立实现 PCM16 VAD 与可取消会话，尚未宣称兼容其 Opus 音频格式或服务端 ASR |
-
-## 流式翻译 / 同声传译参考
+## 流式翻译 / 同声传译（经典基线）
 
 | 目录 | 来源 | LICENSE | 可参考的点 |
 |------|------|---------|-----------|
-| `ufal-whisper_streaming/` | ufal/whisper_streaming | MIT | LocalAgreement 稳态算法、Whisper 增量转写、`SentenceAttr` / 句子级切分与端点检测，是低延迟同传的经典基线 |
-| `backspacetg-simul_whisper/` | backspacetg/simul_whisper | MIT | SimulWhisper 策略：基于 attention 的 wait-k 决策、稳定/不稳定 token 判定，自适应分段输出 |
-| `QuentinFuxa-WhisperLiveKit/` | QuentinFuxa/WhisperLiveKit | Apache-2.0（SimulStreaming 双许可） | 端到端实时 STT + NLLB 翻译 + 说话人分离；多后端（faster-whisper/whisper.cpp/openai-api）、VAD、FastAPI 流式服务、前端 UI |
+| `ufal-whisper_streaming/` | ufal/whisper_streaming | MIT | LocalAgreement 稳态算法、Whisper 增量转写、`SentenceAttr` / 句子级切分与端点检测，低延迟同传经典基线 |
+| `backspacetg-simul_whisper/` | backspacetg/simul_whisper | MIT | SimulWhisper：基于 attention 的 wait-k 决策、稳定/不稳定 token 判定，自适应分段输出 |
+| `QuentinFuxa-WhisperLiveKit/` | QuentinFuxa/WhisperLiveKit | Apache-2.0（SimulStreaming 双许可） | 端到端实时 STT + NLLB 翻译 + 说话人分离；多后端、VAD、FastAPI 流式服务与前端 UI |
 
-> 未拉取：`whisperX`（BSD-2）、`SeamlessM4T`（权重 CC-BY-NC 禁商用），按需再取。
+## 2026 新增竞品（第二批）
 
-## 已提炼进自研代码的设计（忒修斯式）
+| 目录 | 来源 | LICENSE | 可参考的点 | 边界 |
+|------|------|---------|-----------|------|
+| `references/speech-to-speech/` | huggingface/speech-to-speech | Apache-2.0 | 四段可插拔流水线（Silero VAD → Parakeet STT → LLM → Qwen3-TTS）、OpenAI Realtime 兼容 WS 协议、`Smart Turn` 轮次判定、**误打断恢复**（`false_interruption.py`：咳嗽等短语音不取消回复、按 `min_interruption_words` 决定恢复或丢弃）、推测轮次 / 取消竞态管理、turn-latency 埋点 | 默认链路需 GPU 与多模型权重；Aquila 只提炼与设备无关的纯逻辑判定，不引入模型依赖 |
+| `references/Luna-Translator/` | VUILabsAI/Luna-Translator | Apache-2.0 | 实时双语字幕（抗闪烁/抗重复）、实时译语音频、SRT/WebVTT 导出、术语热词、Web/iOS/macOS/Android 多端、Go `/ws/translate` relay、Docker 自托管 BYOK | 依赖 Luna/OpenAI Realtime/Gemini Live API Key；客户端为多语言工程，Aquila 仅参考字幕与术语思路 |
+| `references/Hy-SimulMT/` | Tencent-Hunyuan/Hy-SimulMT | 腾讯自研许可（见 LICENSE-Hy-SimulMT.txt） | 2026-10 发布的实时语音同传模型；`SimulInfer` 推理服务 + `SimulTrain` 训练工具，StreamLAAL 延迟/质量权衡评估，中英双向语音到语音 | 权重与推理栈非 Apache/MIT，商用需单独遵循许可；Aquila 不引入模型或权重，仅作对标参考 |
+| `references/speech-relay/` | csy20/speech-relay | 未声明（README 仅描述实现） | 流式 ASR→MT→TTS over WebRTC、Silero VAD、**一条 ASR 流 fan-out 到 N 个目标语言**、FLEURS WER + 延迟评测框架、ONNX/Triton 部署 | 许可未声明，仅读思路不拷贝代码；WebRTC 栈比 Aquila 的 WS 重，暂不移植 |
+| `references/Tomoru/` | ACAne0320/Tomoru | **GPL-3.0** | 系统音频采集实时双语字幕（视频/直播/游戏/会议），Windows/macOS/Linux 桌面端 | **GPL-3.0 与本项目 MIT 不兼容，仅供架构参考，禁止移植源码或派生** |
+| `references/StreamSpeech/` | ictnlp/StreamSpeech | MIT | 离线与同传一体化：ASR / 语音翻译 / 语音合成统一模型，流式与离线共享骨架 | 需模型权重与训练栈；Aquila 保持 ASR→MT→TTS 解耦，不改成端到端 |
+| `references/SenseVoice/` | QwenAudio/SenseVoice | MIT | C++ 单二进制 SenseVoice 服务，OpenAI 兼容 REST / SSE / OpenAI Realtime WS，CPU 优先 + 服务端 VAD | 适合做 Aquila 服务端 ASR 的替代后端参考；当前 ASR 仍走 faster-whisper 适配器 |
 
-不复制上游代码，按「先抽象端口 → 再实现适配器」在 `packages/core/aquila/` 落地：
+> 所有 `vendor/references/*` 目录均已放入 `SOURCE.json` 记录来源/分支/许可证；二进制大文件（whl/tar.gz/mp4/图片）已剔除，只保留源码与文档。
 
-- 参考竞品的低延迟要求 → `ResilientTranslator`：LRU 缓存 + 重试 + 并发上限；缓存键含术语掩码，术语变更即失效
-- 参考 RealSTT/WLK 的多后端思路 → `Translator` / `TTS` 端口 + 可插拔 provider（含**免费免密钥**的 Edge 神经 TTS）
-- 参考 WLK 的 FastAPI 流式服务 → `/ws/translate` 与 `/ws/conference` 双向同传、会话隔离
-- 参考小智的设备协议与状态切换 → `/ws/voice`：`hello/listen/abort/stt/tts`、PCM16 二进制帧 VAD、轮次编号使迟到结果失效、可打断的设备端 TTS 指令
-- 参考 SimulStreaming 的术语一致性 → SQLite 术语表掩码占位，保证专有名词不被模型改写
-- 竞品运维要求 → `/health`、可选 API Token + 严格 CORS、21 个自动化测试
+## 从新竞品落地到自研代码（忒修斯式更新）
+
+- 参考 HF speech-to-speech 的误打断恢复 → `aquila.domain.false_interruption`：纯逻辑判定，CJK/拉丁文打断词数统计，`min_interruption_words` 门槛 + 超时兜底；不改变现有「真打断即 abort」默认行为
+- 参考 Luna 的字幕抗闪烁 + Hy-SimulMT 的延迟/质量权衡 → 复用已有 `stable_prefix`（LocalAgreement）与 `quality_eval`，不重复实现
+- 参考 speech-relay 的 fan-out 与 SenseVoice 的 OpenAI 兼容 ASR 接口 → 现有 `/ws/conference` 多语言房间与 `ASRManager` 已覆盖，保持架构不变
 
 自研代码放 `packages/core/aquila/`；上游代码永不修改。
