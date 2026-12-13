@@ -257,16 +257,50 @@ class ApiBusinessTests(unittest.TestCase):
             self.assertEqual(deleted.json()["deleted"], sid)
         asyncio.run(run())
 
-    def test_metrics_endpoint(self):
+    def test_metrics_endpoint_includes_usage(self):
         async def run():
             app_module.metrics.record_cache(True)
-            app_module.metrics.record_call("mymemory", 42.0, True)
+            app_module.metrics.record_call("mymemory", 42.0, True, chars_in=10, chars_out=8)
             r = await self.client.get("/metrics")
             self.assertEqual(r.status_code, 200)
             data = r.json()
             self.assertIn("cache", data)
             self.assertIn("providers", data)
+            self.assertIn("usage", data)
+            self.assertGreaterEqual(data["usage"]["chars_in"], 10)
             self.assertGreaterEqual(data["requests"], 1)
+        asyncio.run(run())
+
+    def test_session_summary_endpoint(self):
+        async def run():
+            if not hasattr(app_module, "summarizer"):
+                self.skipTest("summarizer not present in this commit")
+            rec = app_module.session_store.save(
+                "summary-room",
+                [
+                    {"at": 1.0, "speaker": "Alice", "original": "Ship the beta next week.",
+                     "interpretations": {"zh": "下周发布测试版"}},
+                    {"at": 2.0, "speaker": "Bob", "original": "I will write the docs.",
+                     "interpretations": {"zh": "我来写文档"}},
+                ],
+            )
+            sid = rec["id"]
+            r = await self.client.post(f"/sessions/{sid}/summary")
+            self.assertEqual(r.status_code, 200)
+            data = r.json()
+            self.assertIn("summary", data)
+            self.assertIn("actions", data)
+            self.assertIn("decisions", data)
+            self.assertIn(data["method"], ("extractive", "llm"))
+            self.assertTrue(data["summary"])
+        asyncio.run(run())
+
+    def test_session_summary_404(self):
+        async def run():
+            if not hasattr(app_module, "summarizer"):
+                self.skipTest("summarizer not present in this commit")
+            r = await self.client.post("/sessions/999999/summary")
+            self.assertEqual(r.status_code, 404)
         asyncio.run(run())
 
 

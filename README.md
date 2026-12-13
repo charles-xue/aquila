@@ -108,6 +108,18 @@ pip install -r requirements.txt
 
 首次使用时会自动下载语言包（约 100-200MB/语言对）。
 
+## 语音智能体设备实验
+
+访问 `http://localhost:8002/voice-lab` 可验证小智式语音会话链路：
+
+- `WS /ws/voice`：首帧 `hello` 协商音频参数，随后复用 JSON 控制帧与 PCM16 二进制音频帧。
+- `listen start/detect/stop`：开始监听、唤醒打断、停止监听；`abort` 取消当前翻译/播报。
+- PCM16 单声道（8–48kHz）服务端 VAD：输出语音开始/成句事件，静音仅保留有界预滚缓冲。
+- 客户端提交 `stt` 最终文本后，复用术语表和翻译管线，返回 `tts start/sentence_start/stop`，由设备本地合成。
+- 每轮带 `generation`，新监听或打断后，迟到的旧翻译结果不会继续播报。
+
+当前边界：尚未接入服务端 ASR、Opus 编解码和服务端流式 TTS；实验室使用浏览器 Web Speech 与 speechSynthesis，真实麦克风需在系统 Chrome 授权。无麦克风时可用页面内置 PCM 测试音频和手动 STT 验证协议。
+
 ## 新增 API
 
 | 接口 | 说明 |
@@ -130,6 +142,7 @@ pip install -r requirements.txt
 | `GET /cache/stats` · `POST /cache/clear` | 查看 / 清空翻译缓存 |
 | `GET /tts/providers` · `GET /tts/voices?provider=edge` | TTS 服务商与音色（默认 `edge`，免费免密钥） |
 | `WS /ws/conference` | 双向同传房间：首帧 `{type:join, room, name, source_lang, target_lang, mode}`，随后 `{type:text, text}` |
+| `WS /ws/voice` · `GET /voice-lab` | 小智式设备握手、PCM16 VAD、客户端 STT、可取消翻译与设备端 TTS 控制 |
 
 ## 安全与云端配置
 
@@ -141,7 +154,7 @@ pip install -r requirements.txt
 | `AQUILA_DOUBAO_API_KEY` / `AQUILA_DOUBAO_ENDPOINT` / `AQUILA_DOUBAO_MODEL` | 豆包（火山方舟）OpenAI 兼容接口 | 空 |
 | `AQUILA_CACHE_SIZE` / `AQUILA_TRANSLATE_RETRIES` | 翻译缓存容量与重试次数 | `512` / `2` |
 | `AQUILA_CORS_ORIGINS` | 允许的前端来源，逗号分隔；显式 `*` 才放开所有来源 | 仅 localhost:8002 |
-| `AQUILA_API_TOKEN` | 设置后 `/translate`、`/languages`、`/tts*` 与 `/ws/translate` 需携带令牌（`X-Aquila-Token` / Bearer / `?token=`）；静态页面保持开放 | 空（本机零配置） |
+| `AQUILA_API_TOKEN` | 设置后 `/translate`、`/languages`、`/tts*`、`/ws/translate` 与 `/ws/voice` 需携带令牌（`X-Aquila-Token` / Bearer / `?token=`）；静态页面保持开放 | 空（本机零配置） |
 
 ## 运行测试
 

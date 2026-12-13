@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aquila 语音会话实验室</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, "Microsoft YaHei", sans-serif; background: #09090b; color: #e5e7eb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 980px; margin: 0 auto; padding: 28px 20px 48px; }
+    h1 { font-size: 22px; font-weight: 500; margin: 0 0 8px; }
+    h2 { font-size: 14px; font-weight: 500; margin: 0 0 14px; }
+    p { color: #9ca3af; line-height: 1.7; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card { background: #111214; border: 1px solid #292b30; border-radius: 10px; padding: 18px; margin-top: 14px; }
+    .wide { grid-column: 1 / -1; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    label { color: #9ca3af; font-size: 12px; }
+    input, select, button { font: inherit; border-radius: 6px; border: 1px solid #35383f; padding: 9px 11px; }
+    input, select { background: #18191c; color: #e5e7eb; }
+    input { min-width: 0; flex: 1; }
+    button { background: #24262b; color: #e5e7eb; cursor: pointer; }
+    button:hover { background: #303239; }
+    button.primary { background: #7c8cff; border-color: #7c8cff; color: #0b0b12; }
+    button.danger { border-color: #7f3d46; color: #f0a3aa; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    #status { font-size: 12px; color: #a5b4fc; }
+    #log { height: 250px; overflow: auto; white-space: pre-wrap; font: 12px/1.65 ui-monospace, monospace; color: #b6bbc5; }
+    .line { border-bottom: 1px solid #222429; padding: 6px 0; }
+    .translation { color: #f2f3f5; font-size: 14px; }
+    .note { font-size: 12px; color: #7f8590; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } .wide { grid-column: auto; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Aquila 语音会话实验室</h1>
+  <p>小智式 JSON 控制帧 + 二进制音频帧。当前版本明确使用 PCM16 做服务端 VAD，由浏览器 Web Speech 提供识别文本，再由 Aquila 翻译并下发音色指令。</p>
+
+  <section class="card">
+    <h2>连接与能力协商</h2>
+    <div class="row">
+      <input id="token" type="password" placeholder="可选 AQUILA_API_TOKEN" aria-label="API 令牌">
+      <select id="sourceLang" aria-label="源语言"><option value="en">英语 → 中文</option><option value="zh">中文 → 英语</option></select>
+      <button class="primary" id="connectBtn" onclick="connectVoice()">连接</button>
+      <span id="status">未连接</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>实时音频与打断</h2>
+      <div class="row">
+        <button id="listenBtn" onclick="startListening()" disabled>开始监听</button>
+        <button onclick="stopListening()" disabled id="stopBtn">停止监听</button>
+        <button class="danger" onclick="abortTurn()" disabled id="abortBtn">打断</button>
+        <button onclick="sendVadSample()" disabled id="sampleBtn">发送 VAD 测试音频</button>
+      </div>
+      <p class="note">测试音频包含 300ms 人声能量与 600ms 静音，不需要麦克风。真实麦克风请使用系统 Chrome 并允许权限。</p>
+      <div id="interim" class="note"></div>
+    </section>
+
+    <section class="card">
+      <h2>识别文本注入</h2>
+      <div class="row">
+        <input id="sttText" value="hello, this is Aquila" placeholder="模拟设备端 ASR 最终文本">
+        <button onclick="sendStt()" disabled id="sttBtn">发送 STT</button>
+      </div>
+      <p class="note">用于验证 STT → 翻译 → TTS 控制帧；也可以由真实浏览器识别自动填充。</p>
+    </section>
+
+    <section class="card wide">
+      <h2>会话事件</h2>
+      <div id="log"><div class="line">等待连接</div></div>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+let ws = null;
+let sessionId = "";
+let listening = false;
+let audioContext = null;
+let mediaStream = null;
+let recognition = null;
+let workletUrl = null;
+
+function log(message, translated) {
+  const box = document.getElementById("log");
+  const line = document.createElement("div");
+  line.className = translated ? "line translation" : "line";
+  line.textContent = message;
+  box.appendChild(line);
+  while (box.children.length > 120) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setStatus(text) {
+  document.getElementById("status").textContent = text;
+}
+
+function setConnected(connected) {
+  for (const id of ["listenBtn", "abortBtn", "sampleBtn", "sttBtn"]) {
+    document.getElementById(id).disabled = !connected;
+  }
+  document.getElementById("connectBtn").textContent = connected ? "重新连接" : "连接";
+}
+
+function sendJson(payload) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify({ ...payload, session_id: sessionId || undefined }));
+  return true;
+}
+
+function connectVoice() {
+  if (ws) ws.close();
+  stopAudio();
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  const token = document.getElementById("token").value.trim();
+  const query = token ? "?token=" + encodeURIComponent(token) : "";
+  ws = new WebSocket(`${scheme}://${location.host}/ws/voice${query}`);
+  ws.binaryType = "arraybuffer";
+  setStatus("连接中");
+  ws.onopen = () => {
+    const zhSource = document.getElementById("sourceLang").value === "zh";
+    sendJson({
+      type: "hello", version: 1, transport: "websocket",
+      audio_params: { format: "pcm16", sample_rate: 16000, channels: 1, frame_duration: 20 },
+      config: {
+        source_lang: zhSource ? "zh" : "en",
+        target_lang: zhSource ? "en" : "zh",
+        mode: "cloud", voice: "default"
+      }
+    });
+  };
+  ws.onmessage = event => {
+    if (typeof event.data !== "string") return;
+    const msg = JSON.parse(event.data);
+    if (msg.type === "hello") {
+      sessionId = msg.session_id;
+      setConnected(true);
+      setStatus("已连接 · " + sessionId);
+      log("能力协商: PCM16 VAD / 客户端 STT / 可打断");
+    } else if (msg.type === "vad") {
+      log(msg.state === "start"
+        ? `VAD 开始 @ ${msg.timestamp}s`
+        : `VAD 成句 ${msg.duration_ms}ms · ${msg.audio_bytes} bytes`);
+    } else if (msg.type === "stt") {
+      log("识别: " + msg.text);
+    } else if (msg.type === "tts" && msg.state === "sentence_start") {
+      log(`译文 (${msg.latency_ms}ms): ${msg.translated}`, true);
+      speak(msg.translated);
+    } else if (msg.type === "tts" && msg.state === "stop") {
+      log("播报停止: " + msg.reason);
+      if (msg.reason !== "eos" && "speechSynthesis" in window) speechSynthesis.cancel();
+    } else if (msg.type === "listen") {
+      listening = msg.state === "start";
+      document.getElementById("stopBtn").disabled = !listening;
+      setStatus(listening ? "监听中" : "已连接");
+    } else if (msg.type === "error") {
+      log("错误: " + msg.error.code + " / " + msg.error.message);
+    } else if (msg.type === "abort") {
+      listening = false;
+      setStatus("已打断");
+    }
+  };
+  ws.onerror = () => log("WebSocket 连接错误");
+  ws.onclose = () => {
+    setConnected(false);
+    document.getElementById("stopBtn").disabled = true;
+    setStatus("连接已关闭");
+    stopAudio();
+  };
+}
+
+function ensureListening() {
+  if (!listening) sendJson({ type: "listen", state: "start", mode: "manual" });
+}
+
+function sendStt() {
+  const text = document.getElementById("sttText").value.trim();
+  if (!text || !sendJson({ type: "stt", text })) return;
+}
+
+function startListening() {
+  ensureListening();
+  startMicrophone().catch(error => log("麦克风不可用: " + error.message));
+  startRecognition();
+}
+
+function stopListening() {
+  sendJson({ type: "listen", state: "stop" });
+  stopAudio();
+}
+
+function abortTurn() {
+  sendJson({ type: "abort", reason: "user_interrupt" });
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  stopAudio();
+}
+
+function sendVadSample() {
+  ensureListening();
+  for (let frame = 0; frame < 45; frame++) {
+    const samples = new Int16Array(320);
+    if (frame < 15) samples.fill(10000);
+    ws.send(samples.buffer);
+  }
+  log("已发送 300ms 测试语音 + 600ms 静音");
+}
+
+async function startMicrophone() {
+  if (audioContext || !navigator.mediaDevices?.getUserMedia) return;
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+  });
+  audioContext = new AudioContext({ sampleRate: 16000 });
+  await audioContext.resume();
+  const code = `class PcmSender extends AudioWorkletProcessor {
+    process(inputs) {
+      const channel = inputs[0] && inputs[0][0];
+      if (channel) {
+        const pcm = new Int16Array(channel.length);
+        for (let i = 0; i < channel.length; i++) {
+          const sample = Math.max(-1, Math.min(1, channel[i]));
+          pcm[i] = sample < 0 ? sample * 32768 : sample * 32767;
+        }
+        this.port.postMessage(pcm.buffer, [pcm.buffer]);
+      }
+      return true;
+    }
+  }
+  registerProcessor("pcm-sender", PcmSender);`;
+  workletUrl = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  await audioContext.audioWorklet.addModule(workletUrl);
+  const source = audioContext.createMediaStreamSource(mediaStream);
+  const processor = new AudioWorkletNode(audioContext, "pcm-sender");
+  const mute = audioContext.createGain();
+  mute.gain.value = 0;
+  processor.port.onmessage = event => {
+    if (listening && ws?.readyState === WebSocket.OPEN) ws.send(event.data);
+  };
+  source.connect(processor);
+  processor.connect(mute);
+  mute.connect(audioContext.destination);
+  log("麦克风 PCM 流已启动 · " + audioContext.sampleRate + "Hz");
+}
+
+function startRecognition() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition || recognition) {
+    if (!Recognition) log("此浏览器不支持 Web Speech，可发送测试音频或手动 STT");
+    return;
+  }
+  recognition = new Recognition();
+  const zhSource = document.getElementById("sourceLang").value === "zh";
+  recognition.lang = zhSource ? "zh-CN" : "en-US";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onresult = event => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const text = event.results[i][0].transcript.trim();
+      if (event.results[i].isFinal && text) sendJson({ type: "stt", text });
+      else interim += text;
+    }
+    document.getElementById("interim").textContent = interim;
+  };
+  recognition.onerror = event => log("识别错误: " + event.error);
+  recognition.onend = () => { recognition = null; };
+  try { recognition.start(); } catch (error) { log("识别启动失败: " + error.message); }
+}
+
+function stopAudio() {
+  listening = false;
+  if (recognition) {
+    try { recognition.stop(); } catch (_) {}
+    recognition = null;
+  }
+  if (mediaStream) mediaStream.getTracks().forEach(track => track.stop());
+  mediaStream = null;
+  if (audioContext) audioContext.close().catch(() => {});
+  audioContext = null;
+  if (workletUrl) URL.revokeObjectURL(workletUrl);
+  workletUrl = null;
+  document.getElementById("stopBtn").disabled = true;
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = document.getElementById("sourceLang").value === "zh" ? "en-US" : "zh-CN";
+  speechSynthesis.speak(utterance);
+}
+</script>
+</body>
+</html>

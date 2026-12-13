@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>唤醒词实验 · Aquila</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.15.0/dist/themes/dark.css">
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font-family:Inter,"PingFang SC",system-ui,sans-serif; background:#0b1120; color:#e2e8f0; padding:24px; }
+  a { color:#60a5fa; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  .sub { color:#94a3b8; font-size:13px; margin-bottom:20px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; max-width:1100px; }
+  .card { background:#131b2b; border:1px solid #334155; border-radius:10px; padding:16px; }
+  textarea, input { width:100%; box-sizing:border-box; background:#0b1120; color:#e2e8f0; border:1px solid #475569; border-radius:6px; padding:8px; font-family:monospace; font-size:12px; }
+  button { background:#2563eb; color:#fff; border:0; border-radius:6px; padding:8px 14px; cursor:pointer; font-size:13px; }
+  button:hover { background:#3b82f6; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .row { display:flex; gap:8px; align-items:center; margin:8px 0; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+  .listening { background:#334155; color:#cbd5e1; }
+  .armed { background:#166534; color:#dcfce7; }
+  .ev { padding:8px 10px; border-radius:6px; margin-bottom:6px; font-size:13px; }
+  .ev.wake { background:#1e3a5f; }
+  .ev.command { background:#14532d; }
+  .ev.timeout { background:#3f3f46; }
+  .muted { color:#64748b; font-size:12px; }
+</style>
+</head>
+<body>
+  <p><a href="/">← 返回主界面</a></p>
+  <h1>唤醒词触发实验</h1>
+  <p class="sub">借鉴 RealtimeSTT 的唤醒词机制，改为纯文本级检测（无需音频模型/密钥）：别名归一化 + 连续帧确认防误触 + ARMED 状态机。输入若干"转写片段"，观察唤醒与命令事件。</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row"><label class="muted">唤醒词限制（逗号分隔，留空=全部）</label></div>
+      <input id="words" value="jarvis,translate"/>
+      <div class="row">
+        <label class="muted">确认帧数</label><input id="confirm" type="number" value="2" style="width:70px"/>
+        <label class="muted">ARMED 超时(秒)</label><input id="timeout" type="number" value="8" style="width:70px"/>
+      </div>
+      <div class="row"><button id="newSession">新建会话</button><span id="sid" class="muted">未创建</span></div>
+      <div class="row"><input id="frame" placeholder="输入一个转写片段，如：帮我翻译"/></div>
+      <div class="row">
+        <button id="feed" disabled>送入一帧</button>
+        <button id="demo" disabled>演示完整流程</button>
+        <span id="state" class="badge listening">listening</span>
+      </div>
+      <p class="muted">内置唤醒词：jarvis（贾维斯）/ computer / translate（翻译、帮我翻译）/ hey siri；命令：stop / switch / repeat。</p>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600; margin-bottom:10px">事件流</div>
+      <div id="events"><span class="muted">等待事件…</span></div>
+    </div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let sid = null;
+
+  async function json(url, opts) {
+    const r = await fetch(url, opts);
+    return await r.json();
+  }
+
+  $('newSession').onclick = async () => {
+    const words = $('words').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+    const d = await json('/api/wake/session', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({wake_words: words, confirm_frames: +$('confirm').value, arm_timeout: +$('timeout').value})
+    });
+    if (d.error) { alert(d.error); return; }
+    sid = d.session_id;
+    $('sid').textContent = sid;
+    $('feed').disabled = false; $('demo').disabled = false;
+    $('events').innerHTML = '<span class="muted">会话已创建，送入转写片段…</span>';
+    setState('listening');
+  };
+
+  function setState(s) {
+    const el = $('state'); el.textContent = s;
+    el.className = 'badge ' + (s === 'armed' ? 'armed' : 'listening');
+  }
+
+  function render(events, state) {
+    setState(state);
+    if (!events.length) return;
+    const box = $('events');
+    if (box.querySelector('.muted')) box.innerHTML = '';
+    for (const e of events) {
+      const div = document.createElement('div');
+      div.className = 'ev ' + e.kind;
+      const label = e.kind === 'wake' ? '唤醒' : e.kind === 'command' ? '命令' : '超时';
+      div.innerHTML = `<b>${label}</b> · ${e.word} <span class="muted">命中"${e.matched}" 置信度 ${e.confidence}</span>`;
+      box.appendChild(div);
+    }
+  }
+
+  async function feedFrame(text) {
+    if (!sid) return;
+    const d = await json(`/api/wake/${sid}/feed`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})
+    });
+    render(d.events || [], d.state);
+  }
+
+  $('feed').onclick = () => { const t = $('frame').value; if (t) feedFrame(t); };
+  $('frame').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('feed').click(); });
+  $('demo').onclick = async () => {
+    for (const t of ['帮我翻译', '帮我翻译这句话', '今天天气不错', '停止']) {
+      $('frame').value = t;
+      await feedFrame(t);
+      await new Promise(r => setTimeout(r, 400));
+    }
+  };
+</script>
+</body>
+</html>

@@ -116,6 +116,9 @@ class ResilientTranslator(BaseTranslator):
                         self._metrics_label,
                         (time.perf_counter() - started) * 1000,
                         True,
+                        chars_in=len(text),
+                        chars_out=len(result or ""),
+                        kind="translate",
                     )
                 return result
             except Exception as e:  # noqa: BLE001
@@ -130,6 +133,9 @@ class ResilientTranslator(BaseTranslator):
                 self._metrics_label,
                 (time.perf_counter() - started) * 1000,
                 False,
+                chars_in=len(text),
+                chars_out=0,
+                kind="translate",
             )
         return text
 

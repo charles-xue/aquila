@@ -62,6 +62,11 @@ class CloudTranslator(BaseTranslator):
         if not text.strip():
             return ""
 
+        # Resolve ``auto`` to a concrete code once, so every provider receives
+        # a valid language pair (MyMemory would otherwise see ``auto|zh-CN``).
+        from aquila.domain import resolve_source_lang
+        source_lang = resolve_source_lang(source_lang, text)
+
         if self.provider == "mymemory":
             result = await self._mymemory_translate(text, source_lang, target_lang)
         elif self.provider == "google":

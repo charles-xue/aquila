@@ -15,6 +15,12 @@ argostranslate）。本目录存放两类**只读**竞品/同类源码，仅作�
 |------|------|---------|-----------|------|
 | `RealtimeSTT/` | koljaB/RealtimeSTT | Apache-2.0 | VAD(WebRTC+Silero)、实时增量转写、唤醒词、外部 PCM 流 `feed_audio()`、FastAPI WebSocket 服务端、会话隔离与共享推理资源 | 引擎/模型各有独立许可（faster-whisper MIT、pyannote CC-BY-4.0 需署名），商用前逐个核对。仅借鉴链路设计 |
 
+## 低成本语音硬件参考
+
+| 目录 | 来源 | LICENSE | 可参考的点 | 边界 |
+|------|------|---------|-----------|------|
+| `78-xiaozhi-esp32/` | 78/xiaozhi-esp32 | MIT | 轻量终端 + 云端智能；`hello/listen/abort/stt/tts` JSON 控制帧；同一条 WebSocket 复用二进制音频；Opus、AEC、设备状态机与 MCP | 仅作只读参考。Aquila 当前独立实现 PCM16 VAD 与可取消会话，尚未宣称兼容其 Opus 音频格式或服务端 ASR |
+
 ## 流式翻译 / 同声传译参考
 
 | 目录 | 来源 | LICENSE | 可参考的点 |
@@ -32,6 +38,7 @@ argostranslate）。本目录存放两类**只读**竞品/同类源码，仅作�
 - 参考竞品的低延迟要求 → `ResilientTranslator`：LRU 缓存 + 重试 + 并发上限；缓存键含术语掩码，术语变更即失效
 - 参考 RealSTT/WLK 的多后端思路 → `Translator` / `TTS` 端口 + 可插拔 provider（含**免费免密钥**的 Edge 神经 TTS）
 - 参考 WLK 的 FastAPI 流式服务 → `/ws/translate` 与 `/ws/conference` 双向同传、会话隔离
+- 参考小智的设备协议与状态切换 → `/ws/voice`：`hello/listen/abort/stt/tts`、PCM16 二进制帧 VAD、轮次编号使迟到结果失效、可打断的设备端 TTS 指令
 - 参考 SimulStreaming 的术语一致性 → SQLite 术语表掩码占位，保证专有名词不被模型改写
 - 竞品运维要求 → `/health`、可选 API Token + 严格 CORS、21 个自动化测试
 

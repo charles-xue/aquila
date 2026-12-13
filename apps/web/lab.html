@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aquila 口译实验室</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 980px; color: #222; }
+    h1 { font-size: 1.4rem; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    .card h3 { margin-top: 0; font-size: 1.05rem; }
+    input, button, select, textarea { padding: .4rem .6rem; margin: .2rem; font-family: inherit; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+    button.ghost { background: #eef2f7; color: #333; }
+    textarea { width: 100%; box-sizing: border-box; }
+    .out { background: #f6f8fa; border-radius: 4px; padding: .6rem; min-height: 2rem; font-family: monospace; white-space: pre-wrap; max-height: 320px; overflow: auto; }
+    .tag { font-size: .78rem; color: #666; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>口译实验室 <span class="tag">翻译记忆 · 回译质量 · 领域场景 · 音色一致性 · 延迟分解 · 增量纪要 · 批量流水线</span></h1>
+  <p><a href="/">← 返回主界面</a></p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>① 跨句翻译记忆</h3>
+      <p class="tag">模糊匹配历史确认过的句子，保持术语/人名跨句一致</p>
+      <textarea id="tmSrc" rows="1">请签署这份新合同</textarea>
+      <textarea id="tmMem" rows="3">[{"source":"请签署这份合同","target":"Please sign this contract","source_lang":"zh","target_lang":"en"}]</textarea>
+      <button onclick="call('POST','/lab/tm',{source:val('tmSrc'),memory:JSON.parse(val('tmMem'))})">查询</button>
+    </div>
+
+    <div class="card">
+      <h3>② 回译质量评分</h3>
+      <p class="tag">回译重建原文的相似度，识别误译/漏译</p>
+      <input id="rtSrc" value="我要预订酒店" style="width:95%" />
+      <input id="rtTr" value="I want to book a hotel" style="width:95%" />
+      <input id="rtBack" value="我要预订酒店" style="width:95%" />
+      <button onclick="call('POST','/lab/roundtrip',{source:val('rtSrc'),translated:val('rtTr'),back_translated:val('rtBack')})">评分</button>
+    </div>
+
+    <div class="card">
+      <h3>③ 领域场景包</h3>
+      <p class="tag">按医疗/法律/商务/旅行切换翻译风格与术语</p>
+      <button class="ghost" onclick="call('GET','/lab/domain-packs')">列出全部</button>
+      <select id="dpName"><option>medical</option><option>legal</option><option>business</option><option>travel</option></select>
+      <button onclick="call('GET','/lab/domain-pack/'+val('dpName'))">查看</button>
+    </div>
+
+    <div class="card">
+      <h3>④ 说话人音色保持</h3>
+      <p class="tag">每个说话人绑定稳定音色，避免同传时声音漂移</p>
+      <input id="vpSpk" value="张三,李四" style="width:60%" />
+      <button onclick="call('POST','/lab/voice-print',{speakers:val('vpSpk').split(',').map(s=>s.trim()).filter(Boolean)})">分配</button>
+    </div>
+
+    <div class="card">
+      <h3>⑤ 延迟瀑布图</h3>
+      <p class="tag">ASR→翻译→TTS 各段耗时，定位瓶颈</p>
+      <textarea id="latStages" rows="2">{"asr":120,"translate":250,"tts":80}</textarea>
+      <button onclick="call('POST','/lab/latency',{stages:JSON.parse(val('latStages'))})">分析</button>
+    </div>
+
+    <div class="card">
+      <h3>⑥ 实时增量纪要</h3>
+      <p class="tag">同传进行中提取待办与决策</p>
+      <textarea id="minTurns" rows="3">[{"speaker":"A","text":"我们决定采用方案一"},{"speaker":"B","text":"请张三下周提交报告"}]</textarea>
+      <button onclick="call('POST','/lab/minutes',{turns:JSON.parse(val('minTurns'))})">提取</button>
+    </div>
+
+    <div class="card">
+      <h3>⑦ 音频批量流水线</h3>
+      <p class="tag">上传音频→转写→翻译→字幕→配音 的任务编排</p>
+      <input id="bpFiles" value="a.wav,b.wav,c.wav,d.wav,e.wav" style="width:70%" />
+      <button onclick="call('POST','/lab/batch-plan',{files:val('bpFiles').split(',').map(s=>s.trim()).filter(Boolean),concurrency:2})">规划</button>
+    </div>
+
+    <div class="card">
+      <h3>⑧ 离线 ASR 能力</h3>
+      <p class="tag">faster-whisper 离线识别能力描述（不强制安装重型依赖）</p>
+      <button onclick="call('POST','/lab/offline-asr',{installed:false})">查询</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>结果</h3>
+    <div class="out" id="out">点击任意能力按钮查看结果</div>
+  </div>
+
+  <script>
+    function val(id) { return document.getElementById(id).value; }
+    async function call(method, path, body) {
+      const out = document.getElementById('out');
+      out.textContent = '运行中…';
+      try {
+        const opt = { method };
+        if (method === 'POST') { opt.headers = {'Content-Type':'application/json'}; opt.body = JSON.stringify(body); }
+        const res = await fetch(path, opt);
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (e) { out.textContent = String(e); }
+    }
+  </script>
+</body>
+</html>

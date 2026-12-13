@@ -21,6 +21,7 @@ from aquila.infrastructure.translators import CloudTranslator, OfflineTranslator
 from aquila.infrastructure.translators.resilient import ResilientTranslator, TranslationCache
 from aquila.infrastructure.tts import tts_manager
 from aquila.infrastructure.metrics import MetricsCollector
+from aquila.infrastructure.summarizer import LLMSummarizer
 from aquila.infrastructure.storage import (
     SQLiteHistoryStore, SQLiteGlossaryStore, SQLiteSessionStore,
 )
@@ -58,7 +59,15 @@ app = FastAPI(title="实时翻译后端")
 
 # 流式断句 / 稳态切分端点：自包含 APIRouter，一行挂载。
 from aquila_api.stream_router import router as stream_router
+from aquila_api.wake_router import router as wake_router
+from aquila_api.meeting_router import router as meeting_router
+from aquila_api.voice import router as voice_router
+from aquila_api.lab_router import router as lab_router
 app.include_router(stream_router)
+app.include_router(wake_router)
+app.include_router(meeting_router)
+app.include_router(voice_router)
+app.include_router(lab_router)
 
 # CORS: default to same-origin/localhost only. Set AQUILA_CORS_ORIGINS="*" to
 # explicitly allow any origin (credentials are then disabled by browsers anyway).
@@ -131,6 +140,7 @@ offline_translator = ResilientTranslator(
 history_store = SQLiteHistoryStore(DATA_DIR / "history.sqlite3")
 glossary_store = SQLiteGlossaryStore(DATA_DIR / "glossary.sqlite3")
 session_store = SQLiteSessionStore(DATA_DIR / "sessions.sqlite3")
+summarizer = LLMSummarizer()
 
 
 async def _translate_with_extras(
@@ -171,6 +181,13 @@ def _tts_instruction(text: str, voice: str) -> dict:
     return {"text": text, "voice": voice, "provider": "device-local"}
 
 
+# Voice router dependencies are request-scoped through app.state so its module
+# stays independently testable and does not import this interfaces-layer app.
+app.state.voice_translate = _translate_with_extras
+app.state.voice_tts = _tts_instruction
+app.state.voice_token_validator = _token_ok if API_TOKEN else None
+
+
 def _select_translator(mode: str):
     """Pick the translator instance for a mode."""
     return offline_translator if mode == "offline" else cloud_translator
@@ -181,6 +198,12 @@ async def root():
     """Serve frontend"""
     frontend_path = WEB_DIR / "index.html"
     return HTMLResponse(frontend_path.read_text(encoding="utf-8"))
+
+
+@app.get("/voice-lab")
+async def voice_lab():
+    """Standalone PCM16/VAD/interruption reference client for voice devices."""
+    return HTMLResponse((WEB_DIR / "voice-lab.html").read_text(encoding="utf-8"))
 
 
 @app.get("/health")
@@ -694,6 +717,20 @@ async def session_srt(session_id: int, target_lang: str = "zh", infer: bool = Fa
     )
 
 
+@app.post("/sessions/{session_id}/summary")
+async def session_summary(session_id: int, language: str = "zh"):
+    """Generate a meeting summary (summary / action items / decisions).
+
+    Uses the configured doubao-compatible LLM when available and gracefully
+    falls back to a deterministic extractive summary for the zero-config demo.
+    """
+    record = session_store.get(session_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    result = await summarizer.summarize(record.get("transcript") or [], language)
+    return {"session_id": session_id, **result}
+
+
 # ============ Runtime metrics ============
 
 @app.get("/metrics")
@@ -728,6 +765,7 @@ async def synthesize_speech(request: TTSRequest):
     if request.provider not in tts_manager.providers:
         raise HTTPException(status_code=400, detail=f"unknown TTS provider: {request.provider}")
 
+    tts_started = time.perf_counter()
     try:
         audio_data = await tts_manager.synthesize(
             request.text,
@@ -737,7 +775,16 @@ async def synthesize_speech(request: TTSRequest):
             prosody=Prosody.from_request(request.prosody),
         )
     except Exception as e:
+        metrics.record_call(
+            f"tts:{request.provider}", (time.perf_counter() - tts_started) * 1000,
+            False, chars_in=len(request.text or ""), kind="tts",
+        )
         raise HTTPException(status_code=500, detail=f"TTS synthesis failed: {e}")
+
+    metrics.record_call(
+        f"tts:{request.provider}", (time.perf_counter() - tts_started) * 1000,
+        True, chars_in=len(request.text or ""), kind="tts",
+    )
 
     if not audio_data:
         raise HTTPException(
