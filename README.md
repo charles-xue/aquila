@@ -14,7 +14,10 @@
 - **WebSocket 实时通信**：低延迟的双向通信
 - **双向同传房间**（`/ws/conference`）：两人加入同一房间，各自设定源/目标语言，一方说话后按对方语言实时互译并播报，附双语会话记录
 - **专业术语表**：按语言对配置「原文→期望译文」，翻译时用掩码占位保证术语不被模型改写，SQLite 持久化
-- **翻译历史**：每次翻译自动入库，可查询/清空（前端「历史」标签页）
+- **翻译历史**：每次翻译自动入库，可按关键词/语言对筛选；「修正并记住」把错译一键回写术语表，形成越用越准的纠错闭环
+- **同传会话持久化**：房间结束后自动落库，支持会话列表、双语回看与 SRT 导出（服务重启不丢）
+- **术语表 CSV 批量导入/导出**：真实会议的大批术语可一次导入（带逐行校验与错误提示）
+- **运行看板**：缓存命中率、平均延迟、失败率、各 provider 表现的累计快照
 
 ## 快速开始
 
@@ -109,8 +112,14 @@ pip install -r requirements.txt
 
 | 接口 | 说明 |
 |------|------|
-| `GET /history?limit=&offset=` | 翻译历史（最新在前） |
+| `GET /history?limit=&offset=&keyword=&source_lang=&target_lang=&mode=` | 翻译历史（最新在前，支持筛选），含 `total` |
+| `POST /history/{id}/correct` `{translated}` | 纠错：把错译写入术语表并更新历史、清缓存 |
 | `DELETE /history` | 清空历史 |
+| `GET /glossary/export?source_lang=&target_lang=` | 术语表导出 CSV（带 BOM，Excel 友好） |
+| `POST /glossary/import` `{csv, source_lang, target_lang, replace}` | 术语表批量导入 CSV，返回 added/skipped/errors |
+| `GET /sessions` · `GET /sessions/{id}` · `DELETE /sessions/{id}` | 同传会话列表 / 详情 / 删除 |
+| `GET /sessions/{id}/srt?target_lang=&infer=` | 已保存会话导出双语 SRT |
+| `GET /metrics` | 缓存命中率 / 延迟 / 失败率 / 各 provider 累计指标 |
 | `GET /glossary?source_lang=&target_lang=` | 查询术语表 |
 | `POST /glossary` | 新增术语 `{source, target, source_lang, target_lang}` |
 | `DELETE /glossary/{id}` | 删除术语 |

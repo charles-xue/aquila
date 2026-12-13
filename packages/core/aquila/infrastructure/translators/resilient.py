@@ -79,12 +79,17 @@ class ResilientTranslator(BaseTranslator):
         retries: int = 2,
         max_concurrency: int = 8,
         salt: str = "",
+        metrics=None,
+        metrics_label: str = "",
     ):
         self.inner = inner
         self.cache = cache if cache is not None else TranslationCache()
         self.retries = max(0, retries)
         self._sem = asyncio.Semaphore(max(1, max_concurrency))
         self._salt = salt
+        # Optional observability hook. None keeps the old zero-overhead path.
+        self._metrics = metrics
+        self._metrics_label = metrics_label or salt or "unknown"
 
     async def translate(self, text: str, source_lang: str, target_lang: str) -> str:
         if not text or not text.strip():
@@ -92,8 +97,13 @@ class ResilientTranslator(BaseTranslator):
         key = TranslationCache.make_key(text, source_lang, target_lang, self._salt)
         hit = await self.cache.get(key)
         if hit is not None:
+            if self._metrics is not None:
+                self._metrics.record_cache(True)
             return hit
+        if self._metrics is not None:
+            self._metrics.record_cache(False)
 
+        started = time.perf_counter()
         last_exc: Exception | None = None
         for attempt in range(self.retries + 1):
             try:
@@ -101,6 +111,12 @@ class ResilientTranslator(BaseTranslator):
                     result = await self.inner.translate(text, source_lang, target_lang)
                 if result and result.strip():
                     await self.cache.set(key, result)
+                if self._metrics is not None:
+                    self._metrics.record_call(
+                        self._metrics_label,
+                        (time.perf_counter() - started) * 1000,
+                        True,
+                    )
                 return result
             except Exception as e:  # noqa: BLE001
                 last_exc = e
@@ -109,8 +125,12 @@ class ResilientTranslator(BaseTranslator):
         # Graceful degradation: never break the live session on a transient
         # upstream failure. The provider itself may already return input text;
         # if it raised, echo input so the user still sees something.
-        if last_exc is not None:
-            return text
+        if self._metrics is not None:
+            self._metrics.record_call(
+                self._metrics_label,
+                (time.perf_counter() - started) * 1000,
+                False,
+            )
         return text
 
     async def translate_stream(
