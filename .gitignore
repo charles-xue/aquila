@@ -19,3 +19,6 @@ data/*
 .idea/
 .DS_Store
 ._*
+
+# WorkBuddy workspace data
+.workbuddy/
