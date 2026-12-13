@@ -431,6 +431,7 @@
             <button id="tabConference" onclick="switchTab('conference')">🎧 同传房间</button>
             <button id="tabGlossary" onclick="switchTab('glossary')">📖 术语表</button>
             <button id="tabHistory" onclick="switchTab('history')">🕘 历史</button>
+            <button id="tabAB" onclick="switchTab('ab')">⚖️ 质量对比</button>
         </div>
 
         <div id="panelTranslate" class="panel active">
@@ -476,7 +477,23 @@
             <div class="field-row" style="margin-top:12px">
                 <input id="confInput" class="grow" placeholder="说点什么，对方会听到译文…" onkeypress="if(event.key==='Enter')confSend()">
                 <button class="mini-btn" onclick="confSend()">发送</button>
+                <button class="mini-btn ghost" onclick="confExportSrt()">导出字幕</button>
             </div>
+        </div>
+
+        <!-- 质量 A/B 对比 -->
+        <div id="panelAB" class="panel">
+            <h3>翻译质量对比 · 同一句话跑多个服务商，看译文、耗时与术语一致性</h3>
+            <div class="field-row">
+                <input id="abText" class="grow" placeholder="输入要对比的句子 (如 模型正在运行)">
+                <select id="abFrom"><option value="zh">中文</option><option value="en">English</option></select>
+                <select id="abTo"><option value="en">English</option><option value="zh">中文</option></select>
+                <button class="mini-btn" onclick="abRun()">开始对比</button>
+            </div>
+            <div class="field-row">
+                <input id="abTerms" class="grow" placeholder="必须保留的术语，逗号分隔 (如 模型,算子)">
+            </div>
+            <div id="abResult" class="list"></div>
         </div>
 
         <!-- 术语表 -->
@@ -1002,7 +1019,7 @@
 
         // ============ Tab switching ============
         function switchTab(name) {
-            ['translate', 'conference', 'glossary', 'history'].forEach(n => {
+            ['translate', 'conference', 'glossary', 'history', 'ab'].forEach(n => {
                 document.getElementById('panel' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('active', n === name);
                 document.getElementById('tab' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('active', n === name);
             });
@@ -1133,6 +1150,54 @@
             if (!confirm('确定清空全部翻译历史？')) return;
             await fetch('/history', { method: 'DELETE' });
             historyRefresh();
+        }
+
+        async function confExportSrt() {
+            const room = document.getElementById('confRoom').value.trim() || 'demo-1';
+            const target = document.getElementById('confTarget').value;
+            try {
+                const res = await fetch(`/conference/${encodeURIComponent(room)}/srt?target_lang=${target}&infer=true`);
+                if (!res.ok) { updateStatus(`导出失败: HTTP ${res.status}`, 'error'); return; }
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = `${room}.srt`;
+                document.body.appendChild(a); a.click(); a.remove();
+                URL.revokeObjectURL(url);
+                updateStatus('字幕已导出', 'success');
+            } catch (e) { updateStatus('字幕导出失败: ' + e.message, 'error'); }
+        }
+
+        async function abRun() {
+            const box = document.getElementById('abResult');
+            const text = document.getElementById('abText').value.trim();
+            if (!text) { updateStatus('请输入要对比的文本', 'error'); return; }
+            const terms = document.getElementById('abTerms').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+            box.innerHTML = '<div class="room-line">对比中…</div>';
+            try {
+                const res = await fetch('/ab/compare', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ text, source_lang: document.getElementById('abFrom').value,
+                        target_lang: document.getElementById('abTo').value, terms })
+                });
+                const data = await res.json();
+                if (!res.ok) { box.innerHTML = `<div class="room-line">${data.detail || '对比失败'}</div>`; return; }
+                if (!data.candidates || !data.candidates.length) { box.innerHTML = '<div class="room-line">无结果</div>'; return; }
+                box.innerHTML = '';
+                data.candidates.forEach((c, i) => {
+                    const row = document.createElement('div');
+                    row.className = 'message';
+                    const badge = c.name === data.best ? ' ★ 推荐' : (c.name === data.fastest ? ' ⚡ 最快' : '');
+                    row.innerHTML = `<div class="label">${escapeHtml(c.name)}${badge}</div>
+                        <div class="text">${escapeHtml(c.text)}</div>
+                        <div class="room-line">评分 ${c.score} · ${c.latency_ms}ms · 术语 ${c.term_coverage}${c.missing_terms.length ? ' · 缺失: ' + escapeHtml(c.missing_terms.join(',')) : ''}</div>`;
+                    box.appendChild(row);
+                });
+                updateStatus(`对比完成，推荐 ${data.best}`, 'success');
+            } catch (e) { box.innerHTML = `<div class="room-line">${escapeHtml(e.message)}</div>`; }
+        }
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
         }
     </script>
 </body>

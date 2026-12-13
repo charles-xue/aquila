@@ -6,19 +6,23 @@ import asyncio
 import json
 import logging
 import os
+import time
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
+from aquila.domain.ab_compare import compare_translations
 from aquila.domain.prosody import Prosody
+from aquila.domain.subtitle import build_bilingual_srt, infer_speakers, transcript_from_room
 from aquila.infrastructure.translators import CloudTranslator, OfflineTranslator
 from aquila.infrastructure.translators.resilient import ResilientTranslator, TranslationCache
 from aquila.infrastructure.tts import tts_manager
 from aquila.infrastructure.storage import SQLiteHistoryStore, SQLiteGlossaryStore
 from aquila_api.config import WEB_DIR, DATA_DIR
 from aquila_api.rooms import RoomManager, conference_socket
+from aquila_api.device import DeviceRegistry, device_socket
 
 logger = logging.getLogger("aquila")
 
@@ -124,6 +128,14 @@ async def _translate_with_extras(text: str, source_lang: str, target_lang: str, 
 
 # Bidirectional conference room manager (uses the same translation pipeline).
 room_manager = RoomManager(_translate_with_extras)
+
+# Earbud / companion-phone device channel.
+device_registry = DeviceRegistry()
+
+
+def _tts_instruction(text: str, voice: str) -> dict:
+    """Cheap TTS hint pushed to devices; the client may synthesise locally."""
+    return {"text": text, "voice": voice, "provider": "device-local"}
 
 
 def _select_translator(mode: str):
@@ -245,6 +257,12 @@ async def websocket_conference(websocket: WebSocket):
     await conference_socket(websocket, room_manager)
 
 
+@app.websocket("/ws/device")
+async def websocket_device(websocket: WebSocket):
+    """耳机 / 手机配套端通道：设备接入房间，译文与 TTS 提示回推。"""
+    await device_socket(websocket, device_registry, _translate_with_extras, _tts_instruction)
+
+
 @app.websocket("/ws/translate")
 async def websocket_translate(websocket: WebSocket):
     """
@@ -351,6 +369,66 @@ async def websocket_translate(websocket: WebSocket):
             await websocket.close()
         except Exception:
             pass
+
+
+# ============ Subtitle / A-B comparison API ============
+
+@app.get("/conference/{room_id}/srt")
+async def conference_srt(room_id: str, target_lang: str = "zh", infer: bool = False):
+    """Export a room's bilingual transcript as a downloadable SRT file."""
+    room = room_manager._rooms.get(room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail=f"room not found: {room_id}")
+    record = await room_manager.save_transcript(room)
+    rows = transcript_from_room(record)
+    if infer:
+        rows = infer_speakers(rows)
+    srt = build_bilingual_srt(rows, target_lang=target_lang)
+    return Response(
+        content=srt,
+        media_type="application/x-subrip; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{room_id}.srt"'},
+    )
+
+
+@app.get("/conference/{room_id}/transcript")
+async def conference_transcript(room_id: str):
+    """Return the raw bilingual transcript JSON for a room."""
+    room = room_manager._rooms.get(room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail=f"room not found: {room_id}")
+    return await room_manager.save_transcript(room)
+
+
+class ABRequest(BaseModel):
+    text: str
+    source_lang: str = "en"
+    target_lang: str = "zh"
+    providers: list[str] = []
+    terms: list[str] = []
+
+
+@app.post("/ab/compare")
+async def ab_compare(request: ABRequest):
+    """Compare the same sentence across cloud providers (quality + latency)."""
+    from aquila.infrastructure.translators.cloud_providers import PROVIDERS
+
+    wanted = request.providers or list(PROVIDERS.keys())
+    texts: dict[str, str] = {}
+    latencies: dict[str, float] = {}
+    for name in wanted:
+        provider = PROVIDERS.get(name)
+        if provider is None:
+            continue
+        started = time.perf_counter()
+        try:
+            texts[name] = await provider(request.text, request.source_lang, request.target_lang)
+        except Exception as exc:
+            texts[name] = f"[失败] {exc}"
+        latencies[name] = (time.perf_counter() - started) * 1000
+    if not texts:
+        raise HTTPException(status_code=400, detail="no valid providers")
+    return compare_translations(request.text, texts, latencies, request.terms)
 
 
 # ============ History API ============
