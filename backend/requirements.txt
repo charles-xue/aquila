@@ -1,0 +1,15 @@
+# FastAPI and web server
+fastapi>=0.100.0
+uvicorn>=0.23.0
+python-socketio>=5.9.0
+
+# HTTP client for API calls
+httpx>=0.24.0
+
+# Argos Translate (offline translation)
+# Uncomment to enable offline translation:
+# argostranslate>=1.8.0
+
+# For production
+# python-jose[cryptography]>=3.3.0
+# passlib[bcrypt]>=1.7.4
