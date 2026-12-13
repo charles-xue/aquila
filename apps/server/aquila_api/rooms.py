@@ -139,6 +139,83 @@ class RoomManager:
 
         await asyncio.gather(*(deliver(r) for r in targets), return_exceptions=True)
 
+    async def fanout_to_languages(
+        self, room: Room, sender: Participant, text: str,
+        target_langs: list[str], speaker: str | None = None,
+    ) -> dict:
+        """Fan one utterance out to N target languages concurrently.
+
+        Uses ``aquila.domain.fanout`` so one listener's translation failure
+        never aborts the others, plus an overlap efficiency stat. Unlike
+        ``broadcast_text`` (one target per *other* participant), this translates
+        to every requested language and pushes each rendering to whichever
+        participant subscribes to that language — an earpiece/feed broadcasting
+        to many multilingual displays. The caller always gets a structured
+        summary via the ``fanout_result`` frame, so it works even with no
+        matching participants in the room.
+        """
+        from aquila.domain.fanout import (
+            FanoutTarget, fanout_translate, concurrency_stats,
+        )
+        from aquila.domain.speaker import normalize_speaker, speaker_color
+
+        label = normalize_speaker(speaker, fallback=sender.name)
+        color = speaker_color(label)
+        langs: list[str] = []
+        for lg in target_langs or []:
+            lg = str(lg).strip()[:32]
+            if lg and lg not in langs:
+                langs.append(lg)
+            if len(langs) >= 16:  # bound N-way work per utterance
+                break
+        if not langs:
+            return {"texts": {}, "failures": {}, "results": [],
+                    "stats": concurrency_stats([])}
+
+        mode = sender.mode
+
+        async def translate(one_text: str, src: str, dst: str) -> str:
+            return await self._translate(one_text, src, dst, mode)
+
+        targets = [FanoutTarget(target_lang=lg, listener_id=lg) for lg in langs]
+        results = await fanout_translate(
+            text, targets, translate, source_lang=sender.source_lang
+        )
+        texts = {r.target_lang: r.text for r in results if r.ok and r.text}
+        failures = {r.target_lang: r.error for r in results if not r.ok}
+
+        async def deliver(target_lang: str, translated: str) -> None:
+            for p in list(room.participants.values()):
+                if id(p.ws) == id(sender.ws):
+                    continue
+                if p.target_lang == target_lang:
+                    await self._send(p, {
+                        "type": "interpretation",
+                        "from": sender.name,
+                        "speaker": label,
+                        "speaker_color": color,
+                        "source_lang": sender.source_lang,
+                        "target_lang": target_lang,
+                        "original": text,
+                        "translated": translated,
+                        "fanout": True,
+                    })
+
+        await asyncio.gather(
+            *(deliver(lg, t) for lg, t in texts.items()),
+            return_exceptions=True,
+        )
+        return {
+            "texts": texts,
+            "failures": failures,
+            "results": [
+                {"target_lang": r.target_lang, "ok": r.ok,
+                 "latency_ms": r.latency_ms, "error": r.error}
+                for r in results
+            ],
+            "stats": concurrency_stats(results),
+        }
+
     async def save_transcript(self, room: Room) -> dict:
         """Return the full bilingual session record (persisted by the caller)."""
         return {"room": room.room_id, "transcript": list(room.transcript)}
@@ -202,6 +279,23 @@ async def conference_socket(websocket: WebSocket, manager: RoomManager) -> None:
                 # Optional explicit speaker label; defaults to the join name.
                 speaker = data.get("speaker")
                 await manager.broadcast_text(room, me, text, speaker=speaker)
+            elif kind == "fanout":
+                # One utterance -> N languages concurrently (multi-listener
+                # broadcast). "target_langs" may be a list or a comma string.
+                text = str(data.get("text") or "").strip()
+                if not text:
+                    continue
+                langs = data.get("target_langs") or []
+                if isinstance(langs, str):
+                    langs = [s.strip() for s in langs.split(",")]
+                if data.get("source_lang"):
+                    me.source_lang = str(data["source_lang"])
+                result = await manager.fanout_to_languages(
+                    room, me, text, list(langs), speaker=data.get("speaker")
+                )
+                await manager._send(me, {
+                    "type": "fanout_result", "original": text, **result,
+                })
             elif kind == "ping":
                 await manager._send(me, {"type": "pong"})
             elif kind == "config":

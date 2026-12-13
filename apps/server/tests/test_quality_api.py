@@ -83,6 +83,52 @@ class QualityApiTests(unittest.TestCase):
         r = self.call("POST", "/quality/eval", json_body={"domain": "nonexistent"})
         self.assertEqual(r.status_code, 400)
 
+    # ---- ASR WER / CER ----
+    def test_asr_wer_perfect(self):
+        r = self.call("POST", "/quality/asr", json_body={
+            "pairs": [{"reference": "hello world", "hypothesis": "hello world"}],
+            "unit": "word",
+        })
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(data["metric"], "wer")
+        self.assertEqual(data["wer"], 0.0)
+        self.assertEqual(data["distance"], 0)
+
+    def test_asr_cer_substitution(self):
+        r = self.call("POST", "/quality/asr", json_body={
+            "pairs": [{"reference": "你好世界", "hypothesis": "你好世事"}],
+            "unit": "char",
+        })
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(data["metric"], "cer")
+        self.assertEqual(data["substitutions"], 1)
+        self.assertAlmostEqual(data["cer"], 0.25, places=3)
+
+    def test_asr_corpus_micro_average(self):
+        r = self.call("POST", "/quality/asr", json_body={
+            "pairs": [
+                {"reference": "a b c d", "hypothesis": "a b c d"},
+                {"reference": "a b c d", "hypothesis": "a b x d"},
+            ],
+            "unit": "word",
+        })
+        data = r.json()
+        self.assertEqual(data["count"], 2)
+        self.assertEqual(data["substitutions"], 1)
+        self.assertEqual(len(data["per_item"]), 2)
+
+    def test_asr_invalid_unit_rejected(self):
+        r = self.call("POST", "/quality/asr", json_body={
+            "pairs": [{"reference": "a", "hypothesis": "a"}], "unit": "syllable",
+        })
+        self.assertEqual(r.status_code, 400)
+
+    def test_asr_empty_pairs_rejected(self):
+        r = self.call("POST", "/quality/asr", json_body={"pairs": []})
+        self.assertEqual(r.status_code, 400)
+
     # ---- backup ----
     def test_backup_export_import_roundtrip(self):
         self.hist.add("en", "zh", "unique-backup-text", "备份文本", "cloud", "mymemory")

@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from aquila.domain.asr import Transcript
+from aquila.domain.asr_metrics import evaluate_asr
 from aquila.domain.backup import build_backup, merge_plan, serialize, validate
 from aquila.domain.quality_eval import evaluate_suite, builtin_golden
 from aquila.domain.voice_trace import VoiceTrace
@@ -63,6 +64,36 @@ def quality_eval(req: QualityRunRequest) -> dict[str, Any]:
         min_bleu=req.min_bleu,
         min_term_coverage=req.min_term_coverage,
     )
+
+
+# ---------- ASR quality (WER / CER) ----------
+
+class AsrPair(BaseModel):
+    reference: str
+    hypothesis: str
+
+
+class AsrEvalRequest(BaseModel):
+    pairs: list[AsrPair] = Field(default_factory=list)
+    unit: str = "word"  # "word" -> WER, "char" -> CER
+    max_pairs: int = 200
+
+
+@router.post("/quality/asr")
+def quality_asr(req: AsrEvalRequest) -> dict[str, Any]:
+    """Score ASR transcripts against references with WER / CER.
+
+    Corpus-level micro average plus per-item S/D/I breakdown. ``unit='word'``
+    tokenises latin per word and CJK per character; ``unit='char'`` counts every
+    non-space character. Bounded by ``max_pairs`` to keep the O(n*m) DP cheap.
+    """
+    if req.unit not in ("word", "char"):
+        raise HTTPException(status_code=400, detail="unit must be 'word' or 'char'")
+    pairs = [(p.reference, p.hypothesis) for p in req.pairs]
+    if not pairs:
+        raise HTTPException(status_code=400, detail="no pairs supplied")
+    limit = max(1, min(int(req.max_pairs), 500))
+    return evaluate_asr(pairs[:limit], unit=req.unit)
 
 
 # ---------- data backup / restore ----------
