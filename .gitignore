@@ -22,3 +22,7 @@ data/*
 
 # WorkBuddy workspace data
 .workbuddy/
+
+# Vendored upstream references: keep source/LICENSE only, drop nested git history
+# (renamed to .git.bak-nested at clone time to avoid submodule conflicts).
+vendor/**/.git.bak-nested/
