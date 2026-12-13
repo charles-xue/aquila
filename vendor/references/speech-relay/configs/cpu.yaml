@@ -1,0 +1,78 @@
+# CPU-optimized profile for machines without CUDA (Days 1–9 default)
+# Use: --config configs/cpu.yaml
+
+audio:
+  sample_rate: 16000
+  channels: 1
+  chunk_ms: 32
+  fixed_window_ms: 1000
+
+asr:
+  model_size: "tiny"      # tiny is ~75MB; base if you have RAM/time
+  device: "cpu"
+  compute_type: "int8"
+  language: "en"
+  beam_size: 1
+  vad_filter: false
+
+vad:
+  threshold: 0.45
+  min_speech_ms: 250
+  min_silence_ms: 350
+  speech_pad_ms: 120
+  max_speech_ms: 12000
+  mode: "vad"
+
+mt:
+  # Distilled IndicTrans2 is heavy on CPU; Helsinki OPUS is the reliable CPU path.
+  # Set model_name to ai4bharat/indictrans2-en-indic-dist-200M if you want IndicTrans2.
+  model_name: "Helsinki-NLP/opus-mt-en-hi"
+  device: "cpu"
+  src_lang: "eng_Latn"
+  tgt_lang: "hin_Deva"
+  streaming: true
+  max_length: 128
+
+tts:
+  # edge = free neural TTS (hi/ta); coqui VITS if installed; espeak offline fallback
+  backend: "edge"
+  model_name: "edge"
+  speaker: null
+  language: "hi"
+  sample_rate: 24000
+  device: "cpu"
+
+webrtc:
+  host: "0.0.0.0"
+  port: 8080
+  stun_servers:
+    - "stun:stun.l.google.com:19302"
+
+fanout:
+  # One shared ASR → N independent MT+TTS listeners (Days 10–11)
+  targets:
+    - lang: "hin_Deva"
+      tts_lang: "hi"
+      label: "Hindi"
+      mt_model: "Helsinki-NLP/opus-mt-en-hi"
+    - lang: "spa_Latn"
+      tts_lang: "es"
+      label: "Spanish"
+      mt_model: "Helsinki-NLP/opus-mt-en-es"
+  # Optional third listener (Tamil TTS needs suitable MT; edge-tts has ta voice):
+  # - lang: "tam_Taml"
+  #   tts_lang: "ta"
+  #   label: "Tamil"
+  #   mt_model: "Helsinki-NLP/opus-mt-en-mul"   # or IndicTrans2 multi-target
+
+eval:
+  latency_csv: "eval/logs/latency.csv"
+  fleurs_lang: "hi_in"
+  fleurs_split: "test"
+  max_samples: 100
+  results_md: "eval/results.md"
+
+serving:
+  onnx_dir: "serving/onnx"
+  quantize: "int8"
+  triton_model_repo: "serving/triton_config"

@@ -1,0 +1,57 @@
+# NVIDIA Triton Inference Server model config
+# Model repo layout:
+#   serving/triton_config/
+#     asr_encoder/
+#       config.pbtxt
+#       1/
+#         model.onnx          # copy from serving/onnx/asr_stub_fp32.onnx
+#
+# Start Triton (Docker):
+#   docker run --gpus=all --rm -p8000:8000 -p8001:8001 -p8002:8002 \
+#     -v $PWD/serving/triton_config:/models \
+#     nvcr.io/nvidia/tritonserver:24.01-py3 \
+#     tritonserver --model-repository=/models
+#
+# Note: optional stretch goal. Pipeline works without Triton.
+
+name: "asr_encoder"
+platform: "onnxruntime_onnx"
+max_batch_size: 8
+default_model_filename: "model.onnx"
+
+input [
+  {
+    name: "input"
+    data_type: TYPE_FP32
+    dims: [ 80, -1 ]
+  }
+]
+
+output [
+  {
+    name: "output"
+    data_type: TYPE_FP32
+    dims: [ -1, 256 ]
+  }
+]
+
+instance_group [
+  {
+    count: 1
+    kind: KIND_CPU
+    # For GPU: kind: KIND_GPU
+  }
+]
+
+dynamic_batching {
+  preferred_batch_size: [ 1, 4, 8 ]
+  max_queue_delay_microseconds: 1000
+}
+
+optimization {
+  execution_accelerators {
+    cpu_execution_accelerator : [ {
+      name : "openvino"
+    }]
+  }
+}

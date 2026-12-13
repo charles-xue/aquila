@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>speech-relay · live demo</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>speech-relay</h1>
+      <p class="sub">Live mic → ASR → MT → TTS over WebRTC · Days 7–9 demo</p>
+    </header>
+
+    <section class="panel">
+      <div class="row">
+        <button id="btnStart" class="primary">Start mic</button>
+        <button id="btnStop" disabled>Stop</button>
+        <span id="status" class="status">idle</span>
+      </div>
+
+      <div class="hint">
+        Speak English clearly. After a short pause (VAD end-of-speech), you should hear
+        the Hindi translation synthesized and streamed back.
+      </div>
+
+      <div class="meters">
+        <div>
+          <label>Mic level</label>
+          <div class="bar"><div id="micBar" class="fill"></div></div>
+        </div>
+        <div>
+          <label>Translated audio (remote)</label>
+          <audio id="remoteAudio" autoplay playsinline controls></audio>
+        </div>
+      </div>
+
+      <div class="log-box">
+        <h2>Session log</h2>
+        <pre id="log"></pre>
+      </div>
+    </section>
+
+    <footer>
+      <code>python -m transport.webrtc_server --config configs/cpu.yaml</code>
+    </footer>
+  </main>
+  <script src="/static/client.js"></script>
+</body>
+</html>

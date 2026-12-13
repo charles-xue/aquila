@@ -1,0 +1,8 @@
+{
+  "name": "speech-relay",
+  "source": "https://github.com/csy20/speech-relay",
+  "branch": "main",
+  "synced_via": "git clone --depth 1 (GitHub)",
+  "file_count": 42,
+  "note": "Read-only upstream reference. Binary/large release assets omitted where trimmed."
+}

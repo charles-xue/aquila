@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+.python-version
+
+# Models / caches
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.onnx
+!serving/triton_config/**/config.pbtxt
+serving/onnx/
+.cache/
+models/
+huggingface/
+~/.cache/
+
+# Audio / logs / eval artifacts
+*.wav
+*.mp3
+*.flac
+eval/logs/
+!eval/results.md
+*.csv
+!eval/**/*.md
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+.ipynb_checkpoints/
+
+# Triton staged weights
+serving/triton_config/**/1/

@@ -1,0 +1,80 @@
+# speech-relay default configuration
+# Override via CLI flags or SPEECH_RELAY_* env vars
+#
+# CPU-only machines: prefer  configs/cpu.yaml
+#   python -m pipeline.cli --config configs/cpu.yaml --bench
+# GPU / full stack: this file (or override model sizes below)
+
+audio:
+  sample_rate: 16000
+  channels: 1
+  chunk_ms: 32          # 512 samples @ 16 kHz — Silero streaming window
+  fixed_window_ms: 1000 # fixed-window flush baseline
+
+asr:
+  model_size: "base"    # tiny | base | small | medium | large-v3
+  device: "auto"        # auto | cpu | cuda
+  compute_type: "auto"  # auto | int8 | float16 | float32
+  language: "en"        # source language (or null for auto-detect)
+  beam_size: 1          # streaming-friendly
+  vad_filter: false     # we use external Silero VAD
+
+vad:
+  threshold: 0.5
+  min_speech_ms: 250
+  min_silence_ms: 300
+  speech_pad_ms: 100
+  max_speech_ms: 15000  # force-flush long utterances
+  mode: "vad"           # vad | fixed
+
+mt:
+  # Full IndicTrans2 when GPU + RAM allow; CPU profile uses Helsinki OPUS in cpu.yaml
+  model_name: "ai4bharat/indictrans2-en-indic-1B"
+  # Alternatives:
+  # model_name: "ai4bharat/indictrans2-en-indic-dist-200M"
+  # model_name: "Helsinki-NLP/opus-mt-en-hi"
+  # model_name: "mock"
+  device: "auto"
+  src_lang: "eng_Latn"
+  tgt_lang: "hin_Deva"
+  # Streaming: re-translate on partial transcripts
+  streaming: true
+  max_length: 256
+
+tts:
+  backend: "edge"       # edge (CPU/hi) | coqui | matcha | mock
+  model_name: "edge"
+  # Coqui on GPU:
+  # backend: "coqui"
+  # model_name: "tts_models/multilingual/multi-dataset/xtts_v2"
+  speaker: null
+  language: "hi"
+  sample_rate: 24000
+  device: "auto"
+
+webrtc:
+  host: "0.0.0.0"
+  port: 8080
+  stun_servers:
+    - "stun:stun.l.google.com:19302"
+
+fanout:
+  targets:
+    - lang: "hin_Deva"
+      tts_lang: "hi"
+      label: "Hindi"
+    - lang: "tam_Taml"
+      tts_lang: "ta"
+      label: "Tamil"
+
+eval:
+  latency_csv: "eval/logs/latency.csv"
+  fleurs_lang: "hi_in"
+  fleurs_split: "test"
+  max_samples: 200
+  results_md: "eval/results.md"
+
+serving:
+  onnx_dir: "serving/onnx"
+  quantize: "fp16"      # fp32 | fp16 | int8
+  triton_model_repo: "serving/triton_config"

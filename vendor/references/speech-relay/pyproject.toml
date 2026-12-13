@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "speech-relay"
+version = "0.1.0"
+description = "Real-time speech-to-speech translation: ASR → MT → TTS over WebRTC"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "csy20" }]
+dependencies = [
+  "numpy>=1.24.0",
+  "scipy>=1.11.0",
+  "soundfile>=0.12.1",
+  "pyyaml>=6.0",
+  "aiohttp>=3.9.0",
+  "tqdm>=4.66.0",
+]
+
+[project.optional-dependencies]
+full = [
+  "faster-whisper>=1.0.0",
+  "torch>=2.1.0",
+  "torchaudio>=2.1.0",
+  "transformers>=4.38.0",
+  "sentencepiece>=0.1.99",
+  "TTS>=0.22.0",
+  "aiortc>=1.6.0",
+  "av>=11.0.0",
+  "onnx>=1.15.0",
+  "onnxruntime>=1.16.0",
+  "jiwer>=3.0.0",
+  "datasets>=2.16.0",
+  "pandas>=2.1.0",
+  "sounddevice>=0.4.6",
+]
+dev = [
+  "pytest>=7.4.0",
+  "ruff>=0.1.0",
+]
+
+[project.scripts]
+speech-relay-webrtc = "transport.webrtc_server:main"
+speech-relay-fanout = "fanout.multi_listener:main"
+
+[tool.setuptools.packages.find]
+include = [
+  "asr*",
+  "translate*",
+  "tts*",
+  "transport*",
+  "serving*",
+  "fanout*",
+  "eval*",
+  "pipeline*",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

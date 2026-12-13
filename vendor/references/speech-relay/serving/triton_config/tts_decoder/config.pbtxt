@@ -1,0 +1,35 @@
+# Triton config for TTS decoder stub ONNX
+# Place model at: tts_decoder/1/model.onnx
+
+name: "tts_decoder"
+platform: "onnxruntime_onnx"
+max_batch_size: 4
+default_model_filename: "model.onnx"
+
+input [
+  {
+    name: "input"
+    data_type: TYPE_FP32
+    dims: [ -1, 256 ]
+  }
+]
+
+output [
+  {
+    name: "output"
+    data_type: TYPE_FP32
+    dims: [ -1, 80 ]
+  }
+]
+
+instance_group [
+  {
+    count: 1
+    kind: KIND_CPU
+  }
+]
+
+dynamic_batching {
+  preferred_batch_size: [ 1, 2, 4 ]
+  max_queue_delay_microseconds: 2000
+}
