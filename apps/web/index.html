@@ -440,6 +440,7 @@ body {
         <button id="tabMetrics" onclick="switchTab('metrics')">看板</button>
         <a href="/stream-lab.html" id="tabStreamLab" style="text-decoration:none">流式实验</a>
         <a href="/wake-lab.html" id="tabWakeLab" style="text-decoration:none">唤醒实验</a>
+        <a href="/device-intent-lab.html" id="tabDeviceIntent" style="text-decoration:none">设备意图</a>
         <a href="/meetings" id="tabMeetings" style="text-decoration:none">双语纪要</a>
         <a href="/lab" id="tabLab" style="text-decoration:none">口译实验室</a>
     </nav>
@@ -1575,13 +1576,23 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
     { id: 'ripple', label: '涟漪', desc: '点击扩散水波' }
   ]
 
+  var DEFAULTS = { bg: 'default', fx: 'none', bi: 70, ei: 70 }
+  function clampInt(v, d) {
+    var n = parseInt(v, 10)
+    return isNaN(n) ? d : Math.max(0, Math.min(100, n))
+  }
   function load() {
     try {
       var raw = localStorage.getItem(STORE)
-      if (!raw) return { bg: 'default', fx: 'none' }
+      if (!raw) return Object.assign({}, DEFAULTS)
       var v = JSON.parse(raw)
-      return { bg: valid(v.bg, BACKGROUNDS) ? v.bg : 'default', fx: valid(v.fx, EFFECTS) ? v.fx : 'none' }
-    } catch (e) { return { bg: 'default', fx: 'none' } }
+      return {
+        bg: valid(v.bg, BACKGROUNDS) ? v.bg : 'default',
+        fx: valid(v.fx, EFFECTS) ? v.fx : 'none',
+        bi: clampInt(v.bi, 70),
+        ei: clampInt(v.ei, 70)
+      }
+    } catch (e) { return Object.assign({}, DEFAULTS) }
   }
   function valid(id, list) { return list.some(function (x) { return x.id === id }) }
   function save(state) { try { localStorage.setItem(STORE, JSON.stringify(state)) } catch (e) {} }
@@ -1608,6 +1619,7 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
       ':root{--ap-a:' + cfg.accent + ';--ap-b:' + cfg.accent2 + ';--ap-a-12:' + hex2rgba(cfg.accent, .12) + ';--ap-a-28:' + hex2rgba(cfg.accent, .28) + ';}',
       '.ap-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:' + base + ';}',
       '.ap-bg[hidden]{display:none}',
+      '.ap-bg-deco{position:absolute;inset:0;opacity:var(--ap-bg-i,.7);transition:opacity .25s ease}',
       '.ap-blob{position:absolute;border-radius:50%;filter:blur(72px);opacity:.5;will-change:transform;}',
       '@keyframes ap-a{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(7%,-5%,0) scale(1.12)}}',
       '@keyframes ap-b{0%,100%{transform:translate3d(0,0,0) scale(1.06)}50%{transform:translate3d(-8%,6%,0) scale(.95)}}',
@@ -1615,10 +1627,10 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
       '.ap-bg[data-theme="aurora"] .ap-blob:nth-child(1){width:52vw;height:52vw;left:-10vw;top:-16vw;background:var(--ap-a);animation:ap-a 20s ease-in-out infinite}',
       '.ap-bg[data-theme="aurora"] .ap-blob:nth-child(2){width:46vw;height:46vw;right:-8vw;top:6vh;background:var(--ap-b);animation:ap-b 24s ease-in-out infinite}',
       '.ap-bg[data-theme="aurora"] .ap-blob:nth-child(3){width:40vw;height:40vw;left:22vw;bottom:-20vw;background:#38bdf8;opacity:.32;animation:ap-c 28s ease-in-out infinite}',
-      '.ap-bg[data-theme="nebula"]{background:radial-gradient(circle at 18% 12%,' + hex2rgba(cfg.accent, .22) + ',transparent 42%),radial-gradient(circle at 82% 78%,' + hex2rgba(cfg.accent2, .2) + ',transparent 46%),#070a14;}',
-      '.ap-bg[data-theme="nebula"]::before{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 18px 26px,rgba(255,255,255,.55),transparent),radial-gradient(1px 1px at 92px 64px,rgba(255,255,255,.4),transparent),radial-gradient(1.5px 1.5px at 148px 112px,rgba(255,255,255,.5),transparent);background-size:190px 170px,230px 210px,310px 290px;animation:ap-c 40s linear infinite;opacity:.7}',
-      '.ap-bg[data-theme="grid"]{background-color:' + (cfg.mode === 'light' ? '#f4f7fd' : '#0a0d18') + ';background-image:linear-gradient(' + hex2rgba(cfg.accent, .1) + ' 1px,transparent 1px),linear-gradient(90deg,' + hex2rgba(cfg.accent, .1) + ' 1px,transparent 1px),radial-gradient(circle at 50% 0%,' + hex2rgba(cfg.accent2, .16) + ',transparent 55%);background-size:46px 46px,46px 46px,100% 100%;}',
-      '.ap-bg[data-theme="twilight"]{background:linear-gradient(135deg,' + hex2rgba(cfg.accent, .9) + ' 0%,' + hex2rgba(cfg.accent2, .82) + ' 48%,#f59e0b 130%);background-size:180% 180%;animation:ap-a 26s ease-in-out infinite}',
+      '.ap-bg[data-theme="nebula"] .ap-bg-deco{background:radial-gradient(circle at 18% 12%,' + hex2rgba(cfg.accent, .35) + ',transparent 42%),radial-gradient(circle at 82% 78%,' + hex2rgba(cfg.accent2, .32) + ',transparent 46%),#070a14;}',
+      '.ap-bg[data-theme="nebula"] .ap-bg-deco::before{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 18px 26px,rgba(255,255,255,.55),transparent),radial-gradient(1px 1px at 92px 64px,rgba(255,255,255,.4),transparent),radial-gradient(1.5px 1.5px at 148px 112px,rgba(255,255,255,.5),transparent);background-size:190px 170px,230px 210px,310px 290px;animation:ap-c 40s linear infinite;opacity:.7}',
+      '.ap-bg[data-theme="grid"] .ap-bg-deco{background-color:' + (cfg.mode === 'light' ? '#f4f7fd' : '#0a0d18') + ';background-image:linear-gradient(' + hex2rgba(cfg.accent, .14) + ' 1px,transparent 1px),linear-gradient(90deg,' + hex2rgba(cfg.accent, .14) + ' 1px,transparent 1px),radial-gradient(circle at 50% 0%,' + hex2rgba(cfg.accent2, .22) + ',transparent 55%);background-size:46px 46px,46px 46px,100% 100%;}',
+      '.ap-bg[data-theme="twilight"] .ap-bg-deco{background:linear-gradient(135deg,' + hex2rgba(cfg.accent, .9) + ' 0%,' + hex2rgba(cfg.accent2, .82) + ' 48%,#f59e0b 130%);background-size:180% 180%;animation:ap-a 26s ease-in-out infinite}',
       transparentBlock + 'html[data-ap-bg]:not([data-ap-bg="default"]),\n' + transparentBlock + 'html[data-ap-bg]:not([data-ap-bg="default"]) body{background:transparent !important;}',
 
       '.ap-fx{position:fixed;inset:0;z-index:9000;pointer-events:none}',
@@ -1651,6 +1663,12 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
       '.ap-swatch[data-bg="twilight"]{background:linear-gradient(135deg,#f97316,#db2777,#7c3aed)}',
       '.ap-ico{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:' + (cfg.mode === 'light' ? 'rgba(15,23,42,.05)' : 'rgba(255,255,255,.05)') + '}',
       '.ap-ico svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}',
+      '.ap-slider{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:11px}',
+      '.ap-slider label{width:52px;flex:none;opacity:.7}',
+      '.ap-slider output{width:30px;flex:none;text-align:right;font-variant-numeric:tabular-nums;opacity:.85;font-size:10px}',
+      '.ap-range{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--ap-a) var(--ap-fill,70%),var(--ap-a-12) var(--ap-fill,70%));outline:none;cursor:pointer}',
+      '.ap-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--ap-a);box-shadow:0 1px 6px ' + hex2rgba(cfg.accent, .5) + ';cursor:grab}',
+      '.ap-range::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--ap-a);box-shadow:0 1px 6px ' + hex2rgba(cfg.accent, .5) + ';cursor:grab}',
       '.ap-foot{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:13px;border-top:1px solid var(--ap-a-12);font-size:10px;opacity:.65}',
       '.ap-reset{border:1px solid var(--ap-a-28);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;font-size:10px;cursor:pointer;opacity:.9}',
       '.ap-reset:hover{background:var(--ap-a-12);opacity:1}',
@@ -1672,7 +1690,7 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
   // ---------- 背景层 ----------
   var bg = document.createElement('div')
   bg.className = 'ap-bg'
-  bg.innerHTML = '<div class="ap-blob"></div><div class="ap-blob"></div><div class="ap-blob"></div>'
+  bg.innerHTML = '<div class="ap-bg-deco"><div class="ap-blob"></div><div class="ap-blob"></div><div class="ap-blob"></div></div>'
   document.body.insertBefore(bg, document.body.firstChild)
 
   // ---------- 鼠标特效画布 ----------
@@ -1708,21 +1726,23 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
   }
   function tick(t) {
     ctx.clearRect(0, 0, innerWidth, innerHeight)
+    var gain = state.ei / 70
     if (state.fx === 'glow') {
       ghosts.push({ x: mouse.x, y: mouse.y, life: 1 })
       if (ghosts.length > 12) ghosts.shift()
       ghosts.forEach(function (g, i) {
-        g.life -= .06
+        g.life -= .06 * gain
         if (g.life <= 0) return
-        var r = 16 + i * 1.6
+        var r = (34 + i * 3.4) * (0.65 + gain * 0.35)
         var grd = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, r)
-        grd.addColorStop(0, hex2rgba(cfg.accent, .28 * g.life))
+        grd.addColorStop(0, hex2rgba(cfg.accent, .11 * g.life * gain))
+        grd.addColorStop(0.5, hex2rgba(cfg.accent, .05 * g.life * gain))
         grd.addColorStop(1, hex2rgba(cfg.accent, 0))
         ctx.fillStyle = grd
         ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, Math.PI * 2); ctx.fill()
       })
     } else if (state.fx === 'trail') {
-      if (t - lastEmit > 22) { emit(mouse.x, mouse.y, 2, false); lastEmit = t }
+      if (t - lastEmit > 22) { emit(mouse.x, mouse.y, Math.max(1, Math.round(2 * gain)), false); lastEmit = t }
     }
     particles = particles.filter(function (p) {
       p.x += p.vx; p.y += p.vy; p.vx *= .97; p.vy *= .97; p.life -= p.decay
@@ -1736,8 +1756,8 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
     rings = rings.filter(function (r) {
       r.life -= .018
       if (r.life <= 0) return false
-      ctx.strokeStyle = hex2rgba(cfg.accent, r.life * .55)
-      ctx.lineWidth = 2 * r.life + .4
+      ctx.strokeStyle = hex2rgba(cfg.accent, r.life * .55 * (r.gain || 1))
+      ctx.lineWidth = (2 * r.life + .4) * (0.7 + (r.gain || 1) * 0.3)
       ctx.beginPath(); ctx.arc(r.x, r.y, (1 - r.life) * 46 + 4, 0, Math.PI * 2); ctx.stroke()
       return true
     })
@@ -1752,19 +1772,28 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
   document.addEventListener('pointermove', function (e) { mouse.x = e.clientX; mouse.y = e.clientY }, { passive: true })
   document.addEventListener('pointerdown', function (e) {
     if (e.target.closest && e.target.closest('.ap-panel,.ap-launch')) return
-    if (state.fx === 'sparkle') emit(e.clientX, e.clientY, 16, true)
-    else if (state.fx === 'ripple') rings.push({ x: e.clientX, y: e.clientY, life: 1 })
+    var gain = state.ei / 70
+    if (state.fx === 'sparkle') emit(e.clientX, e.clientY, Math.max(4, Math.round(16 * gain)), true)
+    else if (state.fx === 'ripple') rings.push({ x: e.clientX, y: e.clientY, life: 1, gain: gain })
   }, { passive: true })
 
   function apply() {
     document.documentElement.setAttribute('data-ap-bg', state.bg)
     if (state.bg === 'default') { bg.hidden = true }
     else { bg.hidden = false; bg.setAttribute('data-theme', state.bg) }
+    document.documentElement.style.setProperty('--ap-bg-i', String(state.bi / 100))
     startFx()
     save(state)
     document.querySelectorAll('.ap-opt').forEach(function (el) {
       var group = el.getAttribute('data-group')
       el.setAttribute('aria-pressed', String(state[group] === el.getAttribute('data-value')))
+    })
+    document.querySelectorAll('.ap-range').forEach(function (r) {
+      var k = r.getAttribute('data-key')
+      r.value = state[k]
+      r.style.setProperty('--ap-fill', state[k] + '%')
+      var out = r.parentNode.querySelector('output')
+      if (out) out.textContent = state[k]
     })
   }
 
@@ -1792,6 +1821,9 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
     '<div class="ap-head"><div class="ap-title"><i></i>' + cfg.name + ' · 外观自定义</div><button class="ap-close" aria-label="关闭">×</button></div>' +
     '<div class="ap-label">背景风格</div><div class="ap-grid">' + bgHtml + '</div>' +
     '<div class="ap-label">鼠标动效</div><div class="ap-grid">' + fxHtml + '</div>' +
+    '<div class="ap-label">强度调节</div>' +
+    '<div class="ap-slider"><label for="ap-bi">背景浓度</label><input id="ap-bi" class="ap-range" type="range" min="0" max="100" value="' + state.bi + '" data-key="bi" aria-label="背景浓度"><output>' + state.bi + '</output></div>' +
+    '<div class="ap-slider"><label for="ap-ei">动效强度</label><input id="ap-ei" class="ap-range" type="range" min="0" max="100" value="' + state.ei + '" data-key="ei" aria-label="动效强度"><output>' + state.ei + '</output></div>' +
     '<div class="ap-foot"><span>' + (cfg.name) + ' · 设置自动保存在本机</span><button class="ap-reset">恢复默认</button></div>'
   document.body.appendChild(panel)
 
@@ -1815,9 +1847,16 @@ window.__APPEARANCE__={key:'aquila',name:'天鹰座',accent:'#7c8cff',accent2:'#
       return
     }
     if (e.target.closest('.ap-reset')) {
-      state = { bg: 'default', fx: 'none' }
+      state = Object.assign({}, DEFAULTS)
       apply()
     }
+  })
+  panel.addEventListener('input', function (e) {
+    var range = e.target.closest('.ap-range')
+    if (!range) return
+    var k = range.getAttribute('data-key')
+    state[k] = clampInt(range.value, 70)
+    apply()
   })
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !panel.hidden) close()

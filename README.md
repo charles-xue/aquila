@@ -115,10 +115,13 @@ pip install -r requirements.txt
 - `WS /ws/voice`：首帧 `hello` 协商音频参数，随后复用 JSON 控制帧与 PCM16 二进制音频帧。
 - `listen start/detect/stop`：开始监听、唤醒打断、停止监听；`abort` 取消当前翻译/播报。
 - PCM16 单声道（8–48kHz）服务端 VAD：输出语音开始/成句事件，静音仅保留有界预滚缓冲。
-- 客户端提交 `stt` 最终文本后，复用术语表和翻译管线，返回 `tts start/sentence_start/stop`，由设备本地合成。
-- 每轮带 `generation`，新监听或打断后，迟到的旧翻译结果不会继续播报。
+- 客户端提交 `stt` 最终文本后，按 `config.mode` 分流：
+  - `cloud` / `offline`：复用术语表和翻译管线，`ASR → MT → TTS`，不让 LLM 进入关键链路；
+  - `chat`：`ASR → 小型 LLM → TTS`，复用豆包 OpenAI 兼容配置（默认小模型 `doubao-lite-32k`），带每会话短上下文（最近 4 轮 / 1200 字符上限）与口语化短回答。未配密钥时明确返回 `engine=local` 的本地演示回复，绝不冒充 LLM。
+- 返回的 `tts.sentence_start` 带 `meta.route`（chat/translate）与 chat 的 `engine`/`model`/`latency_ms`。
+- 每轮带 `generation`，新监听或打断后，迟到的旧翻译/回复结果不会继续播报；切换模式会清空对话短上下文。
 
-当前边界：尚未接入服务端 ASR、Opus 编解码和服务端流式 TTS；实验室使用浏览器 Web Speech 与 speechSynthesis，真实麦克风需在系统 Chrome 授权。无麦克风时可用页面内置 PCM 测试音频和手动 STT 验证协议。
+当前边界：尚未接入服务端 ASR、Opus 编解码和服务端流式 TTS；实验室使用浏览器 Web Speech 与 speechSynthesis，真实麦克风需在系统 Chrome 授权。无麦克风时可用页面内置 PCM 测试音频和手动 STT 验证协议。对话模式默认走小模型；若需更快/更省，可用 `AQUILA_DIALOGUE_MODEL` 单独指定。
 
 ## 新增 API
 
@@ -142,7 +145,7 @@ pip install -r requirements.txt
 | `GET /cache/stats` · `POST /cache/clear` | 查看 / 清空翻译缓存 |
 | `GET /tts/providers` · `GET /tts/voices?provider=edge` | TTS 服务商与音色（默认 `edge`，免费免密钥） |
 | `WS /ws/conference` | 双向同传房间：首帧 `{type:join, room, name, source_lang, target_lang, mode}`，随后 `{type:text, text}` |
-| `WS /ws/voice` · `GET /voice-lab` | 小智式设备握手、PCM16 VAD、客户端 STT、可取消翻译与设备端 TTS 控制 |
+| `WS /ws/voice` · `GET /voice-lab` | 小智式设备握手、PCM16 VAD、客户端 STT、可取消翻译/对话路由与设备端 TTS 控制；`mode=chat` 走小型 LLM 短上下文 |
 
 ## 安全与云端配置
 
@@ -151,7 +154,8 @@ pip install -r requirements.txt
 | `AQUILA_CLOUD_PROVIDER` | `mymemory`（零配置）/ `aliyun` / `baidu` / `doubao` | `mymemory` |
 | `AQUILA_ALIYUN_AK_ID` / `AQUILA_ALIYUN_AK_SECRET` | 阿里机器翻译凭证；缺任一会自动降级 MyMemory | 空 |
 | `AQUILA_BAIDU_APPID` / `AQUILA_BAIDU_SECRET` | 百度翻译凭证 | 空 |
-| `AQUILA_DOUBAO_API_KEY` / `AQUILA_DOUBAO_ENDPOINT` / `AQUILA_DOUBAO_MODEL` | 豆包（火山方舟）OpenAI 兼容接口 | 空 |
+| `AQUILA_DOUBAO_API_KEY` / `AQUILA_DOUBAO_ENDPOINT` / `AQUILA_DOUBAO_MODEL` | 豆包（火山方舟）OpenAI 兼容接口（会议纪要与 `/ws/voice` 对话模式共用） | 空 |
+| `AQUILA_DIALOGUE_MODEL` / `AQUILA_DIALOGUE_ENDPOINT` | 对话模式单独覆盖模型/端点（优先于上面），默认小模型 `doubao-lite-32k` | 空 |
 | `AQUILA_CACHE_SIZE` / `AQUILA_TRANSLATE_RETRIES` | 翻译缓存容量与重试次数 | `512` / `2` |
 | `AQUILA_CORS_ORIGINS` | 允许的前端来源，逗号分隔；显式 `*` 才放开所有来源 | 仅 localhost:8002 |
 | `AQUILA_API_TOKEN` | 设置后 `/translate`、`/languages`、`/tts*`、`/ws/translate` 与 `/ws/voice` 需携带令牌（`X-Aquila-Token` / Bearer / `?token=`）；静态页面保持开放 | 空（本机零配置） |

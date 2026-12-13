@@ -32,7 +32,7 @@ def hello_message(audio_format="pcm16"):
 
 
 class VoiceWebSocketTests(unittest.TestCase):
-    def make_app(self, translate=None, token_validator=None):
+    def make_app(self, translate=None, token_validator=None, respond=None):
         async def default_translate(text, source, target, mode, context=None):
             if text == "slow":
                 await asyncio.sleep(1.0)
@@ -45,6 +45,7 @@ class VoiceWebSocketTests(unittest.TestCase):
             "text": text, "voice": voice, "provider": "device-local",
         }
         app.state.voice_token_validator = token_validator
+        app.state.voice_dialogue = respond  # None => chat capability disabled
         return app
 
     def connect(self, app, **kwargs):
@@ -141,6 +142,82 @@ class VoiceWebSocketTests(unittest.TestCase):
             ws.send_bytes(b"x")
             error = ws.receive_json()
             self.assertEqual(error["error"]["code"], "invalid_audio")
+
+    def test_chat_mode_disabled_without_responder(self):
+        with self.connect(self.make_app()) as ws:
+            ws.send_json(hello_message())
+            reply = ws.receive_json()
+            self.assertFalse(reply["features"]["chat"])
+            self.assertEqual(reply["modes"], ["cloud", "offline"])
+            # Requesting chat falls back to cloud rather than advertising ability.
+            ws.send_json({"type": "config", "mode": "chat"})
+            self.assertEqual(ws.receive_json()["error"]["code"], "invalid_mode")
+
+    def test_chat_mode_routes_to_llm_with_short_context(self):
+        seen = []
+
+        async def respond(text, memory, language, persona=""):
+            seen.append((text, language, persona, list(memory.turns)))
+            reply = f"reply:{text}"
+            memory.add(text, reply)  # mimic the real adapter updating short context
+            return reply, {"engine": "llm", "model": "lite"}
+
+        def hello_chat():
+            msg = hello_message()
+            msg["config"] = {"mode": "chat", "target_lang": "zh"}
+            return msg
+
+        with self.connect(self.make_app(respond=respond)) as ws:
+            ws.send_json(hello_chat())
+            reply = ws.receive_json()
+            self.assertTrue(reply["features"]["chat"])
+            self.assertIn("chat", reply["modes"])
+
+            ws.send_json({"type": "stt", "text": "你好"})
+            self.assertEqual(ws.receive_json()["text"], "你好")
+            ws.receive_json()  # tts start
+            sentence = ws.receive_json()  # sentence_start
+            self.assertEqual(sentence["translated"], "reply:你好")
+            self.assertEqual(sentence["meta"]["route"], "chat")
+            self.assertEqual(sentence["meta"]["engine"], "llm")
+            self.assertEqual(sentence["meta"]["model"], "lite")
+            self.assertEqual(sentence["original"], "你好")
+            ws.receive_json()  # tts stop
+            self.assertEqual(seen[0][:3], ("你好", "zh", ""))
+
+            # A second turn must carry the first turn in short-term memory.
+            ws.send_json({"type": "listen", "state": "start"})
+            ws.receive_json()
+            ws.send_json({"type": "stt", "text": "再来"})
+            ws.receive_json()
+            ws.receive_json()
+            sentence2 = ws.receive_json()
+            self.assertEqual(sentence2["translated"], "reply:再来")
+            ws.receive_json()
+            self.assertEqual(len(seen), 2)
+            self.assertEqual(len(seen[1][3]), 1)  # first turn present in memory
+
+    def test_chat_interrupt_cancels_slow_reply(self):
+        async def slow_respond(text, memory, language, persona=""):
+            await asyncio.sleep(1.0)
+            return "too late", {"engine": "llm"}
+
+        def hello_chat():
+            msg = hello_message()
+            msg["config"] = {"mode": "chat"}
+            return msg
+
+        with self.connect(self.make_app(respond=slow_respond)) as ws:
+            ws.send_json(hello_chat())
+            ws.receive_json()
+            ws.send_json({"type": "stt", "text": "慢问题"})
+            self.assertEqual(ws.receive_json()["text"], "慢问题")
+            ws.send_json({"type": "abort", "reason": "test"})
+            self.assertEqual(ws.receive_json()["reason"], "test")
+            self.assertEqual(ws.receive_json()["type"], "abort")
+            # Give the cancelled task a moment; no late tts frame may appear.
+            ws.send_json({"type": "ping"})
+            self.assertEqual(ws.receive_json()["type"], "pong")
 
     def test_token_authentication(self):
         app = self.make_app(token_validator=lambda token: token == "secret")

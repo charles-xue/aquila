@@ -42,6 +42,7 @@
     <h2>连接与能力协商</h2>
     <div class="row">
       <input id="token" type="password" placeholder="可选 AQUILA_API_TOKEN" aria-label="API 令牌">
+      <select id="routeMode" aria-label="运行模式"><option value="cloud">翻译·云端</option><option value="offline">翻译·离线</option><option value="chat">对话·小熊</option></select>
       <select id="sourceLang" aria-label="源语言"><option value="en">英语 → 中文</option><option value="zh">中文 → 英语</option></select>
       <button class="primary" id="connectBtn" onclick="connectVoice()">连接</button>
       <span id="status">未连接</span>
@@ -124,13 +125,15 @@ function connectVoice() {
   setStatus("连接中");
   ws.onopen = () => {
     const zhSource = document.getElementById("sourceLang").value === "zh";
+    const routeMode = document.getElementById("routeMode").value;
     sendJson({
       type: "hello", version: 1, transport: "websocket",
       audio_params: { format: "pcm16", sample_rate: 16000, channels: 1, frame_duration: 20 },
       config: {
         source_lang: zhSource ? "zh" : "en",
         target_lang: zhSource ? "en" : "zh",
-        mode: "cloud", voice: "default"
+        mode: routeMode, voice: "default",
+        persona: routeMode === "chat" ? "你是一只叫小熊的可爱语音助手" : ""
       }
     });
   };
@@ -141,7 +144,9 @@ function connectVoice() {
       sessionId = msg.session_id;
       setConnected(true);
       setStatus("已连接 · " + sessionId);
-      log("能力协商: PCM16 VAD / 客户端 STT / 可打断");
+      const caps = ["PCM16 VAD", "客户端 STT", "可打断"];
+      if (msg.features && msg.features.chat) caps.push("对话模式");
+      log("能力协商: " + caps.join(" / "));
     } else if (msg.type === "vad") {
       log(msg.state === "start"
         ? `VAD 开始 @ ${msg.timestamp}s`
@@ -149,7 +154,9 @@ function connectVoice() {
     } else if (msg.type === "stt") {
       log("识别: " + msg.text);
     } else if (msg.type === "tts" && msg.state === "sentence_start") {
-      log(`译文 (${msg.latency_ms}ms): ${msg.translated}`, true);
+      const isChat = msg.meta && msg.meta.route === "chat";
+      const engine = isChat ? ` · ${msg.meta.engine || "local"}` : "";
+      log(`${isChat ? "回复" : "译文"} (${msg.latency_ms}ms${engine}): ${msg.translated}`, true);
       speak(msg.translated);
     } else if (msg.type === "tts" && msg.state === "stop") {
       log("播报停止: " + msg.reason);

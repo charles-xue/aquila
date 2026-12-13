@@ -16,6 +16,7 @@ from typing import Any, Awaitable, Callable
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from aquila.domain.dialogue import DialogueMemory
 from aquila.domain.pcm16_vad import BufferedUtterance, Pcm16VAD
 from aquila.domain.voice_session import VoiceSession, VoiceState
 
@@ -33,6 +34,8 @@ async def voice_socket(
     translate: Callable[..., Awaitable[str]],
     tts_resolve: Callable[[str, str], dict],
     token_validator: Callable[[str], bool] | None = None,
+    respond: Callable[..., Awaitable[tuple[str, dict]]] | None = None,
+    chat_enabled: bool = False,
 ) -> None:
     if token_validator is not None:
         token = (
@@ -114,9 +117,15 @@ async def voice_socket(
             "mode": _short(initial.get("mode"), "cloud", 16),
             "voice": _short(initial.get("voice"), "default", 64),
             "context": initial.get("context"),
+            "persona": _short(initial.get("persona"), "", 200),
         }
-        if cfg["mode"] not in ("cloud", "offline"):
+        # chat mode is only valid when the app wired a dialogue responder.
+        if cfg["mode"] == "chat" and respond is None:
             cfg["mode"] = "cloud"
+        if cfg["mode"] not in ("cloud", "offline", "chat"):
+            cfg["mode"] = "cloud"
+        # One short-term memory per voice session, shared across chat turns.
+        memory = DialogueMemory()
         await send_json({
             "type": "hello",
             "transport": "websocket",
@@ -134,7 +143,9 @@ async def voice_socket(
                 "opus": False,
                 "barge_in": True,
                 "device_local_tts": True,
+                "chat": chat_enabled,
             },
+            "modes": ["cloud", "offline"] + (["chat"] if chat_enabled else []),
             "state": session.state.value,
         })
 
@@ -152,14 +163,23 @@ async def voice_socket(
 
         async def run_turn(text: str, generation: int) -> None:
             started = time.perf_counter()
+            is_chat = cfg["mode"] == "chat" and respond is not None
             try:
-                translated = await translate(
-                    text,
-                    cfg["source_lang"],
-                    cfg["target_lang"],
-                    cfg["mode"],
-                    context=cfg.get("context"),
-                )
+                route_meta: dict[str, Any] = {"route": "chat" if is_chat else "translate"}
+                if is_chat:
+                    answer, chat_meta = await respond(
+                        text, memory, cfg["target_lang"], cfg["persona"]
+                    )
+                    route_meta.update(chat_meta)
+                    spoken = answer
+                else:
+                    spoken = await translate(
+                        text,
+                        cfg["source_lang"],
+                        cfg["target_lang"],
+                        cfg["mode"],
+                        context=cfg.get("context"),
+                    )
                 if not session.start_speaking(generation):
                     return
                 latency = round((time.perf_counter() - started) * 1000, 1)
@@ -171,11 +191,12 @@ async def voice_socket(
                     "type": "tts",
                     "state": "sentence_start",
                     "generation": generation,
-                    "text": translated,
+                    "text": spoken,
                     "original": text,
-                    "translated": translated,
+                    "translated": spoken,
                     "latency_ms": latency,
-                    "tts": tts_resolve(translated, cfg["voice"]),
+                    "tts": tts_resolve(spoken, cfg["voice"]),
+                    "meta": route_meta,
                 })
                 await send_json({
                     "type": "tts", "state": "stop", "reason": "eos",
@@ -278,27 +299,36 @@ async def voice_socket(
             elif kind == "config":
                 for key, default, limit in (
                     ("source_lang", "en", 32), ("target_lang", "zh", 32),
-                    ("voice", "default", 64),
+                    ("voice", "default", 64), ("persona", "", 200),
                 ):
                     if key in msg:
                         cfg[key] = _short(msg[key], default, limit)
                 if "mode" in msg:
                     mode = str(msg["mode"])
-                    if mode not in ("cloud", "offline"):
-                        await send_error("invalid_mode", "mode must be cloud or offline")
+                    allowed = ("cloud", "offline") + (("chat",) if respond is not None else ())
+                    if mode not in allowed:
+                        await send_error(
+                            "invalid_mode",
+                            "mode must be one of: " + ", ".join(allowed),
+                        )
                         continue
+                    if mode != cfg["mode"]:
+                        memory.clear()  # do not leak chat memory into translation or a new persona
                     cfg["mode"] = mode
                 if "context" in msg:
                     cfg["context"] = msg["context"]
                 await send_json({
                     "type": "config", "state": "ok",
                     "source_lang": cfg["source_lang"], "target_lang": cfg["target_lang"],
-                    "mode": cfg["mode"], "voice": cfg["voice"],
+                    "mode": cfg["mode"], "voice": cfg["voice"], "persona": cfg["persona"],
                 })
             elif kind == "ping":
                 await send_json({"type": "pong", "time": time.time()})
             else:
-                await send_error("unknown_message", "Supported: listen, abort, stt, config, ping")
+                await send_error(
+                    "unknown_message",
+                    "Supported: listen, abort, stt, config, ping, chat-via-config",
+                )
 
     except asyncio.TimeoutError:
         await send_error("hello_timeout", "hello must arrive within 10 seconds")
@@ -321,11 +351,14 @@ async def voice_socket(
 
 @router.websocket("/ws/voice")
 async def voice_endpoint(websocket: WebSocket) -> None:
+    respond = getattr(websocket.app.state, "voice_dialogue", None)
     await voice_socket(
         websocket,
         websocket.app.state.voice_translate,
         websocket.app.state.voice_tts,
         getattr(websocket.app.state, "voice_token_validator", None),
+        respond=respond,
+        chat_enabled=respond is not None,
     )
 
 

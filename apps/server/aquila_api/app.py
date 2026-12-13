@@ -22,6 +22,7 @@ from aquila.infrastructure.translators.resilient import ResilientTranslator, Tra
 from aquila.infrastructure.tts import tts_manager
 from aquila.infrastructure.metrics import MetricsCollector
 from aquila.infrastructure.summarizer import LLMSummarizer
+from aquila.infrastructure.dialogue import SmallLLMDialogue
 from aquila.infrastructure.storage import (
     SQLiteHistoryStore, SQLiteGlossaryStore, SQLiteSessionStore,
 )
@@ -60,14 +61,25 @@ app = FastAPI(title="实时翻译后端")
 # 流式断句 / 稳态切分端点：自包含 APIRouter，一行挂载。
 from aquila_api.stream_router import router as stream_router
 from aquila_api.wake_router import router as wake_router
+from aquila_api.device_intent_router import router as device_intent_router
 from aquila_api.meeting_router import router as meeting_router
 from aquila_api.voice import router as voice_router
 from aquila_api.lab_router import router as lab_router
+from aquila_api.quality_router import router as quality_router
 app.include_router(stream_router)
 app.include_router(wake_router)
+app.include_router(device_intent_router)
 app.include_router(meeting_router)
 app.include_router(voice_router)
 app.include_router(lab_router)
+app.include_router(quality_router)
+
+# Optional server-side ASR (faster-whisper, lazily loaded; "none" by default).
+from aquila.infrastructure.asr import ASRManager
+app.state.asr_manager = ASRManager(
+    os.environ.get("AQUILA_ASR_ENGINE", "none"),
+    model_size=os.environ.get("AQUILA_ASR_MODEL", "base"),
+)
 
 # CORS: default to same-origin/localhost only. Set AQUILA_CORS_ORIGINS="*" to
 # explicitly allow any origin (credentials are then disabled by browsers anyway).
@@ -186,6 +198,15 @@ def _tts_instruction(text: str, voice: str) -> dict:
 app.state.voice_translate = _translate_with_extras
 app.state.voice_tts = _tts_instruction
 app.state.voice_token_validator = _token_ok if API_TOKEN else None
+
+
+def _voice_dialogue(text, memory, language="zh", persona=""):
+    """Chat-mode responder for /ws/voice, sharing the summarizer's LLM config."""
+    return dialogue_engine.respond(text, memory, language, persona)
+
+
+dialogue_engine = SmallLLMDialogue()
+app.state.voice_dialogue = _voice_dialogue
 
 
 def _select_translator(mode: str):

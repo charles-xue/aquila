@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设备控制意图 · 解析实验室</title>
+<style>
+  body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#0f1419;color:#e6e6e6;}
+  header{padding:14px 20px;background:#161b22;border-bottom:1px solid #2d333b;display:flex;gap:20px;align-items:center;}
+  header a{color:#8b949e;text-decoration:none;font-size:14px;}
+  header a.active{color:#58a6ff;}
+  main{max-width:960px;margin:0 auto;padding:24px;}
+  h1{font-size:22px;margin:0 0 6px;}
+  .hint{color:#8b949e;font-size:13px;margin-bottom:20px;}
+  textarea{width:100%;box-sizing:border-box;background:#0d1117;color:#e6e6e6;border:1px solid #30363d;border-radius:6px;padding:12px;font-size:14px;}
+  button{background:#238636;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:14px;cursor:pointer;margin:12px 0;}
+  button:hover{background:#2ea043;}
+  .card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:14px;margin:10px 0;}
+  .tag{display:inline-block;background:#1f6feb33;color:#58a6ff;border-radius:4px;padding:2px 8px;font-size:12px;margin-right:6px;}
+  .warn{color:#d29922;font-size:12px;margin:12px 0;}
+  .muted{color:#8b949e;font-size:12px;}
+  pre{background:#0d1117;padding:10px;border-radius:6px;overflow:auto;font-size:12px;}
+</style>
+</head>
+<body>
+<header>
+  <a href="/">翻译</a>
+  <a href="/stream-lab.html" id="tabStreamLab">流式实验</a>
+  <a href="/wake-lab.html" id="tabWakeLab">唤醒实验</a>
+  <a href="/device-intent-lab.html" class="active">设备意图</a>
+</header>
+<main>
+  <h1>设备控制意图 · 解析实验室</h1>
+  <p class="hint">借鉴小智 AI（xiaozhi-esp32）的 MCP 设备控制思路：从转写文本识别设备意图，输出结构化指令。<b>本页只解析、不执行任何硬件操作。</b></p>
+  <div class="warn">⚠ 安全边界：这是纯文本解析器，指令的 <code>executable=false</code>。不会连接设备、不会下发控制帧。</div>
+  <textarea id="input" rows="8" placeholder="每行一句，例如：&#10;开灯&#10;音量设为 30%&#10;空调调到 26 度&#10;暂停播放">开灯
+音量设为 30%
+空调调到 26 度
+暂停播放
+今天天气不错</textarea><br>
+  <button id="run">解析意图</button>
+  <div id="out"></div>
+</main>
+<script>
+(async function markNav(){
+  const path = location.pathname;
+  document.querySelectorAll('header a').forEach(a => {
+    if (a.getAttribute('href') === path) { a.classList.add('active'); }
+  });
+})();
+document.getElementById('run').onclick = async () => {
+  const out = document.getElementById('out');
+  out.innerHTML = '<p class="muted">解析中…</p>';
+  const fragments = document.getElementById('input').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  try {
+    const res = await fetch('/api/device-intent/parse-many', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({fragments})
+    });
+    const data = await res.json();
+    if (!data.instructions || !data.instructions.length) {
+      out.innerHTML = '<p class="muted">未识别到设备控制意图。</p>';
+      return;
+    }
+    out.innerHTML = data.instructions.map(i => `
+      <div class="card">
+        <div><span class="tag">${i.namespace}</span><span class="tag">${i.method}</span>
+          <span class="muted">置信度 ${i.confidence}</span></div>
+        <p>原文：${escapeHtml(i.raw_text)} · 命中词：${escapeHtml(i.evidence)}</p>
+        <pre>${escapeHtml(JSON.stringify(i.arguments, null, 2))}</pre>
+      </div>`).join('');
+  } catch (e) {
+    out.innerHTML = '<p style="color:#f85149">错误：' + escapeHtml(String(e)) + '</p>';
+  }
+};
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+</script>
+</body>
+</html>
