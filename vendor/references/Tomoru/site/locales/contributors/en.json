@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "title": "Contributors | Tomoru",
+    "description": "The people who reported bugs, suggested features, or contributed code to Tomoru, and the changes they brought to each release."
+  },
+  "eyebrow": "STAFF",
+  "title": "Contributors",
+  "pause": "Pause",
+  "play": "Play",
+  "restart": "Replay",
+  "byPerson": "By person",
+  "byPersonLead": "What each person did, and which release it shipped in.",
+  "find": "Find a name",
+  "madeBy": "Made by",
+  "thanks": "Thank you",
+  "next": "The next line could be yours: ",
+  "nextLink": "open an issue",
+  "credits": {
+    "zhangnjsd-227": "Made subtitles follow the pointer when dragged or resized on Wayland",
+    "fisk26449-sketch-217": "Suggested showing text as it is said with self-hosted speech servers like llama.cpp",
+    "vanjune-205": "Suggested pausing translation automatically after a while without subtitles",
+    "shirazunagisa-187": "Suggested telling speakers apart in subtitles",
+    "shirazunagisa-180": "Added on-device voice numbering to split lines by speaker",
+    "elviscai-177": "Suggested a link to the website in the app",
+    "tars-snail-185": "Found that GNOME didn't focus new windows while subtitles showed",
+    "tars-snail-188": "Made the Linux subtitle window fit its contents so GNOME focuses new windows",
+    "gboxer-172": "Traced local model crashes on Windows to a screen recorder",
+    "axianixx-169": "Found that Qwen3-ASR downloads stopped near the end with error 416",
+    "elviscai-165": "Suggested letting each scene pick its own recognition and translation",
+    "yihanglee-cn-67": "Suggested exporting subtitle history as text",
+    "7mrlan-65": "Made subtitles show over full-screen video on macOS",
+    "miser117-56": "Suggested detecting the spoken language automatically",
+    "atiati123-28": "Found that Teams call audio wasn't picked up on Windows",
+    "n0rth-w1nd-24": "Suggested original-only subtitles, with no translation",
+    "nikocat233-230": "Reported models downloading to C: on Windows and staying after uninstall",
+    "hao4wang-5": "Suggested a custom model folder and Tencent's Hy-MT2"
+  }
+}

@@ -1,0 +1,51 @@
+name: Titles
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pull-request:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The title is the squashed commit's subject
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: scripts/commit-title.sh "$TITLE"
+      - name: A change users notice has its changelog item
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "$TITLE" in feat*|fix*) ;; *) exit 0 ;; esac
+          changed=$(git diff --name-only "$BASE"...HEAD)
+          echo "$changed" | grep -Eq '^(app|engine)/' || exit 0
+          if ! echo "$changed" | grep -qx app/CHANGELOG.md; then
+            echo "A feat or fix in app/ or engine/ adds its item under ## Unreleased in app/CHANGELOG.md (docs/release.md, step 2), or carries the no-changelog label when users won't notice it." >&2
+            exit 1
+          fi
+
+  push:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pushed commits' subjects
+        env:
+          COMMITS: ${{ toJSON(github.event.commits) }}
+        run: |
+          mapfile -t subjects < <(echo "$COMMITS" | jq -r '.[].message | split("\n")[0]')
+          [ ${#subjects[@]} -eq 0 ] || scripts/commit-title.sh "${subjects[@]}"

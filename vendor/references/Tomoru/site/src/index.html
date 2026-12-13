@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="{{$lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>document.documentElement.classList.add('js')</script>
+
+  <title>{{meta.title|plain}}</title>
+  <meta name="description" content="{{meta.description|plain}}">
+  <link rel="canonical" href="{{$url}}">
+  {{$alternates}}
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#1b1949">
+  <meta name="color-scheme" content="light">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tomoru">
+  <meta property="og:locale" content="{{$og}}">
+  <meta property="og:title" content="{{meta.ogTitle|plain}}">
+  <meta property="og:description" content="{{meta.ogDescription|plain}}">
+  <meta property="og:url" content="{{$url}}">
+  <meta property="og:image" content="{{$site}}/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="600">
+  <meta property="og:image:alt" content="{{meta.ogImageAlt|plain}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{meta.ogTitle|plain}}">
+  <meta name="twitter:description" content="{{meta.ogDescription|plain}}">
+  <meta name="twitter:image" content="{{$site}}/assets/og-image.jpg">
+
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" as="image" href="/assets/mascot.webp" type="image/webp">
+  <link rel="stylesheet" href="/styles.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "{{$url}}#webpage",
+        "url": "{{$url}}",
+        "name": {{meta.title|json}},
+        "description": {{meta.description|json}},
+        "inLanguage": "{{$lang}}",
+        "isPartOf": { "@id": "{{$site}}/#website" },
+        "about": { "@id": "{{$site}}/#app" },
+        "mainEntity": { "@id": "{{$site}}/#app" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "{{$site}}/#app",
+        "name": "Tomoru",
+        "alternateName": "灯る",
+        "softwareVersion": "{{$version}}",
+        "description": {{meta.ldDescription|json}},
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "macOS 26 (Apple silicon), Windows 10/11 (x64, arm64), Linux (x64, arm64)",
+        "featureList": {{ld.features|json}},
+        "url": "{{$homeUrl}}",
+        "mainEntityOfPage": { "@id": "{{$url}}#webpage" },
+        "downloadUrl": "https://github.com/ACAne0320/Tomoru/releases/latest",
+        "image": "{{$site}}/assets/og-image.jpg",
+        "screenshot": "{{$site}}/assets/guide-light.webp",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "inLanguage": ["zh-Hans", "zh-Hant", "en", "ja", "ko"],
+        "sameAs": ["https://github.com/ACAne0320/Tomoru"],
+        "author": { "@id": "https://acane.dev/#person" }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "{{$site}}/#website",
+        "name": "Tomoru",
+        "url": "{{$site}}/",
+        "inLanguage": ["zh-Hans", "zh-Hant", "en", "ja", "ko"],
+        "publisher": { "@id": "https://acane.dev/#person" }
+      },
+      {{>person.json}}
+    ]
+  }
+  </script>
+</head>
+<body>
+  {{>icons.html}}
+
+  {{>header.html}}
+
+  <main id="main">
+
+    <svg class="sprite" width="0" height="0" aria-hidden="true">
+      <defs>
+        <linearGradient id="bt-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1648"/><stop offset=".55" stop-color="#4b2a6e"/><stop offset="1" stop-color="#b8576a"/></linearGradient>
+        <linearGradient id="bt-ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1f55"/><stop offset="1" stop-color="#0f0c2a"/></linearGradient>
+        <radialGradient id="bt-aura" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff7a4a" stop-opacity=".5"/><stop offset="1" stop-color="#ff7a4a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="nt-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#13123a"/><stop offset="1" stop-color="#33215c"/></linearGradient>
+        <radialGradient id="nt-moon" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#fbf3e2"/><stop offset=".7" stop-color="#fbf3e2" stop-opacity=".25"/><stop offset="1" stop-color="#fbf3e2" stop-opacity="0"/></radialGradient>
+        <linearGradient id="nt-meteor" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf3e2" stop-opacity="0"/><stop offset="1" stop-color="#ffd27a"/></linearGradient>
+      </defs>
+      <symbol id="sc-battle" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice">
+        <rect width="1000" height="560" fill="url(#bt-sky)"/>
+        <g fill="#fff"><circle cx="80" cy="60" r="1.6" opacity=".7"/><circle cx="210" cy="120" r="1.2" opacity=".5"/><circle cx="380" cy="50" r="1.8" opacity=".8"/><circle cx="520" cy="96" r="1.2" opacity=".5"/><circle cx="660" cy="40" r="1.5" opacity=".6"/><circle cx="930" cy="170" r="1.2" opacity=".5"/></g>
+        <circle cx="830" cy="112" r="44" fill="#fbf3e2" opacity=".9"/>
+        <path d="M0 330 L120 250 L210 300 L330 205 L460 300 L560 240 L700 312 L820 232 L1000 322 V560 H0Z" fill="#2c2160"/>
+        <path d="M0 372 Q200 332 420 362 T1000 352 V560 H0Z" fill="url(#bt-ground)"/>
+        <circle cx="610" cy="300" r="230" fill="url(#bt-aura)"/>
+        <g transform="translate(610 372)">
+          <ellipse cy="46" rx="210" ry="22" fill="#000" opacity=".35"/>
+          <path d="M-110 -84 L-168 -176 L-58 -118Z M110 -84 L168 -176 L58 -118Z" fill="#1a1238"/>
+          <path d="M-175 40 C-175 -160 175 -160 175 40 Q0 70 -175 40Z" fill="#1a1238"/>
+          <ellipse cx="-56" cy="-34" rx="17" ry="11" fill="#f5a524"/><ellipse cx="56" cy="-34" rx="17" ry="11" fill="#f5a524"/>
+          <path d="M-60 6 l12 14 l12 -14 l12 14 l12 -14 l12 14 l12 -14 l12 14 l12 -14" fill="none" stroke="#3a2a6e" stroke-width="5" stroke-linejoin="round"/>
+        </g>
+        <g transform="translate(300 34)">
+          <rect width="400" height="12" rx="6" fill="#fff" fill-opacity=".15"/><rect width="292" height="12" rx="6" fill="#e0564a"/>
+        </g>
+        <g transform="translate(34 30)">
+          <rect width="230" height="78" rx="12" fill="#0b0920" fill-opacity=".72" stroke="#fff" stroke-opacity=".2"/>
+          <circle cx="30" cy="26" r="10" fill="#d3cff6"/><rect x="50" y="21" width="160" height="9" rx="4.5" fill="#fff" fill-opacity=".15"/><rect x="50" y="21" width="128" height="9" rx="4.5" fill="#3fa463"/>
+          <circle cx="30" cy="54" r="10" fill="#f5a524"/><rect x="50" y="49" width="160" height="9" rx="4.5" fill="#fff" fill-opacity=".15"/><rect x="50" y="49" width="76" height="9" rx="4.5" fill="#6aa8ff"/>
+        </g>
+      </symbol>
+      <symbol id="sc-night" viewBox="0 0 560 315" preserveAspectRatio="xMidYMid slice">
+        <rect width="560" height="315" fill="url(#nt-sky)"/>
+        <g fill="#fff"><circle cx="60" cy="40" r="1.2" opacity=".7"/><circle cx="140" cy="86" r="1" opacity=".5"/><circle cx="220" cy="30" r="1.4" opacity=".8"/><circle cx="300" cy="70" r="1" opacity=".5"/><circle cx="350" cy="24" r="1.2" opacity=".6"/><circle cx="500" cy="110" r="1" opacity=".5"/><circle cx="90" cy="130" r="1" opacity=".4"/><circle cx="260" cy="120" r="1.2" opacity=".5"/><circle cx="530" cy="40" r="1.3" opacity=".7"/></g>
+        <circle cx="440" cy="78" r="44" fill="url(#nt-moon)"/>
+        <path d="M0 220 Q90 160 180 195 T360 180 T560 190 V315 H0Z" fill="#241f5c"/>
+        <path d="M0 250 Q120 215 250 240 T560 230 V315 H0Z" fill="#1b1949"/>
+        <g transform="translate(118 212)"><line y1="-30" y2="-8" stroke="#d3cff6" stroke-opacity=".3"/><rect x="-7" y="-8" width="14" height="18" rx="6" fill="#f5a524"/><rect x="-4" y="10" width="8" height="3" fill="#8a5200"/></g>
+        <g transform="translate(336 202)"><line y1="-30" y2="-8" stroke="#d3cff6" stroke-opacity=".3"/><rect x="-7" y="-8" width="14" height="18" rx="6" fill="#f5a524"/><rect x="-4" y="10" width="8" height="3" fill="#8a5200"/></g>
+        <path d="M0 280 Q140 260 280 278 T560 272 V315 H0Z" fill="#13123a"/>
+      </symbol>
+      <symbol id="sc-hill" viewBox="0 0 560 315" preserveAspectRatio="xMidYMid slice">
+        <use href="#sc-night"/>
+        <g fill="#0e0d2b"><circle cx="262" cy="160" r="8"/><path d="M251 191q0-23 11-23t11 23Z"/><circle cx="288" cy="157" r="8.5"/><path d="M276 190q0-25 12-25t12 25Z"/></g>
+      </symbol>
+      <symbol id="sc-meteor" viewBox="0 0 560 315" preserveAspectRatio="xMidYMid slice">
+        <use href="#sc-night"/>
+        <path d="M120 10 L330 120" stroke="url(#nt-meteor)" stroke-width="10" stroke-linecap="round"/>
+        <circle cx="332" cy="121" r="16" fill="#ffd27a"/><circle cx="332" cy="121" r="34" fill="#ffd27a" opacity=".25"/>
+        <rect y="0" width="560" height="315" fill="#e0564a" opacity=".12"/>
+      </symbol>
+    </svg>
+
+    <section class="hero night" aria-labelledby="hero-title">
+      <div class="sky" aria-hidden="true"></div>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1 id="hero-title">
+            <span class="wordmark">Tomoru</span>
+            <span class="claim">{{hero.claim}}</span>
+          </h1>
+          <p class="lead">{{hero.lead}}</p>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" href="https://github.com/ACAne0320/Tomoru/releases/latest" data-download>
+              <svg class="icon"><use href="#i-download"/></svg>
+              <span>{{hero.download}}<small data-platform>{{hero.platforms}}</small></span>
+            </a>
+            <a class="btn btn-glass btn-lg" href="https://github.com/ACAne0320/Tomoru">
+              <svg class="icon"><use href="#i-github"/></svg><span>{{hero.source}}</span>
+            </a>
+          </div>
+          <p class="alt-source" data-alt hidden>{{hero.altSource}} <a data-from="github">GitHub</a> · <a data-from="cloudflare">Cloudflare</a></p>
+          <ul class="facts" aria-label="{{hero.factsLabel|plain}}">
+            <li>{{hero.facts.languages}}</li>
+            <li>{{hero.facts.engines}}</li>
+            <li>{{hero.facts.systems}}</li>
+            <li>{{hero.facts.license}}</li>
+          </ul>
+        </div>
+        <img class="hero-mascot" src="/assets/mascot.webp" width="400" height="448" alt="" fetchpriority="high">
+      </div>
+
+      <div class="hero-stage wp-dusk" data-expand>
+        <div class="studio" data-demo="hero" style="--w:1280;--h:800" role="img" aria-label="{{hero.visualLabel|plain}}">
+          <div class="cam">
+            <div class="desk"></div>
+            <div class="menubar-mock">
+              <span class="mb-tray on" data-tray>
+                <svg class="tr-idle" viewBox="0 -2.4 20 18.4"><g transform="rotate(-10 10 9)" fill="currentColor"><path fill-rule="evenodd" d="M1 17L1 8.6C1 3.6 5 .8 10 .8C15 .8 19 3.6 19 8.6L19 17L15.6 17L15.6 10.6Q14.8 8.2 12.6 7.5Q13 9.2 12.3 10.7Q10.9 8.3 7.9 7.7Q8.7 9.6 7.7 11.1Q6.3 9.4 4.4 9.8L4.4 17Z"/><path d="M9.5 1.3C9.1-1.1 11.5-2.4 13.7-1.4C14.4-1.1 14.7-.4 14.5.2C13.9-.6 12.5-1 11.3-.2C10.9.2 10.9.8 11 1.3Z"/><path d="M6.1 13.6q1.4 1.4 2.8 0M11.1 13.6q1.4 1.4 2.8 0" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></g></svg>
+                <svg class="tr-on" viewBox="0 -2.4 20 18.4"><g transform="rotate(-10 10 9)" fill="currentColor"><path fill-rule="evenodd" d="M1 17L1 8.6C1 3.6 5 .8 10 .8C15 .8 19 3.6 19 8.6L19 17L15.6 17L15.6 10.6Q14.8 8.2 12.6 7.5Q13 9.2 12.3 10.7Q10.9 8.3 7.9 7.7Q8.7 9.6 7.7 11.1Q6.3 9.4 4.4 9.8L4.4 17Z"/><path d="M9.5 1.3C9.1-1.1 11.5-2.4 13.7-1.4C14.4-1.1 14.7-.4 14.5.2C13.9-.6 12.5-1 11.3-.2C10.9.2 10.9.8 11 1.3Z"/><ellipse cx="7.5" cy="13.6" rx="1.15" ry="1.65"/><ellipse cx="12.5" cy="13.6" rx="1.15" ry="1.65"/></g></svg>
+              </span>
+              <svg class="mb-icon" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.5 16.43a6 6 0 0 1 7 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+              <svg class="mb-icon" viewBox="0 0 28 24"><rect x="2" y="7" width="21" height="11" rx="3"/><rect x="4.5" y="9.5" width="14" height="6" rx="1.2" fill="currentColor" stroke="none"/><path d="M25.5 11v3"/></svg>
+              <span class="mb-time">21:30</span>
+            </div>
+
+            <div class="win browser">
+              <div class="win-bar"><i></i><i></i><i></i><span class="win-title"><b class="live-dot"></b>{{hero.screenTitle}}</span></div>
+              <div class="stream">
+                <div class="video">
+                  <svg class="scene"><use href="#sc-battle"/></svg>
+                  <span class="live-badge">LIVE</span>
+                  <div class="facecam" data-vt><img src="/assets/vtuber.webp" width="300" height="360" alt=""><canvas width="300" height="360"></canvas></div>
+                </div>
+                <div class="stream-meta">
+                  <p class="stream-title" lang="{{js.rollLang}}">{{hero.streamTitle}}</p>
+                  <p class="channel"><img src="/assets/icon-128.webp" width="36" height="36" alt=""><b>Tomoru Ch.</b><span><svg class="icon"><use href="#i-eye"/></svg>12,408</span></p>
+                </div>
+                <ol class="chat" lang="{{js.rollLang}}" data-chat>
+                  <li><b>yoru</b>{{hero.chat.c1}}</li>
+                  <li><b>mochi_7</b>{{hero.chat.c2}}</li>
+                  <li><b>ruri</b>{{hero.chat.c3}}</li>
+                  <li><b>kuma</b>{{hero.chat.c4}}</li>
+                  <li><b>hoshi</b>{{hero.chat.c5}}</li>
+                  <li><b>nagi</b>{{hero.chat.c6}}</li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="ov hero-ov">
+              <p class="notice" data-notice><span class="levels"><i></i><i></i><i></i><i></i><i></i></span>{{hero.listening}}</p>
+              <div class="roll" data-roll>
+                <div class="line old"><p class="src" lang="{{js.rollLang}}">{{hero.line1.src}}</p><p class="tgt">{{hero.line1.tgt}}</p></div>
+                <div class="line"><p class="src" lang="{{js.rollLang}}">{{hero.line2.src}}</p><p class="tgt">{{hero.line2.tgt}}</p></div>
+              </div>
+            </div>
+
+            <div class="pn hero-pn" data-panel>
+              <div class="pn-head">
+                <img class="pn-av" src="/assets/sticker-asleep.webp" width="128" height="143" alt="" data-av>
+                <div class="pn-status"><b data-title data-on="{{mock.translating|plain}}">{{mock.idle}}</b><span data-stats data-today="{{mock.today|plain}}" data-session="{{mock.session|plain}}" data-lines="{{mock.lines|plain}}" data-one="{{mock.linesOne|plain}}">{{mock.today}} 12:40</span></div>
+                <span class="pn-btn" data-start data-on="{{mock.pause|plain}}"><svg class="icon"><use href="#i-play"/></svg><span>{{mock.start}}</span></span>
+              </div>
+              <div class="pn-body">
+                <div class="pn-card">
+                  <div class="pn-row"><svg class="icon"><use href="#i-book"/></svg><span class="k">{{mock.scene}}</span><b>{{mock.general}}</b><svg class="icon chev"><use href="#i-chevron"/></svg></div>
+                  <div class="pn-langs"><span class="pn-sel">{{mock.from}}<svg class="icon chev"><use href="#i-chevron"/></svg></span><svg class="icon swap"><use href="#i-swap"/></svg><span class="pn-sel">{{mock.to}}<svg class="icon chev"><use href="#i-chevron"/></svg></span></div>
+                  <div class="pn-row"><svg class="icon"><use href="#i-audio"/></svg><span class="k">{{mock.source}}</span><b>{{mock.sourceAll}}</b><svg class="icon chev"><use href="#i-chevron"/></svg></div>
+                </div>
+              </div>
+              <div class="pn-foot"><svg class="icon"><use href="#i-scan"/></svg><i></i><svg class="icon"><use href="#i-move"/></svg><svg class="icon"><use href="#i-lock-open"/></svg><span></span><svg class="icon"><use href="#i-settings"/></svg><svg class="icon"><use href="#i-power"/></svg></div>
+            </div>
+
+            <div class="cursor"><svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.2 2.9 6.6 2.9-1.3-2.9-6.5h6.2Z"/></svg></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section paper" aria-labelledby="features-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">{{features.eyebrow}}</p>
+          <h2 id="features-title">{{features.title}}</h2>
+          <p class="section-lead">{{features.lead}}</p>
+        </header>
+
+        <div class="bento">
+          <article class="tile wide">
+            <div class="tile-stage wp-dusk">
+              <div class="studio" data-demo="overlay" style="--w:1200;--h:560" role="img" aria-label="{{features.overlay.artLabel|plain}}">
+                <div class="cam">
+                  <div class="win game">
+                    <div class="win-bar"><i></i><i></i><i></i></div>
+                    <div class="view">
+                      <svg class="scene"><use href="#sc-battle"/></svg>
+                      <ul class="command" lang="{{features.overlay.sub2.srcLang}}">
+                        <li data-fight>{{game.fight}}</li><li>{{game.skill}}</li><li>{{game.item}}</li><li>{{game.run}}</li>
+                      </ul>
+                    </div>
+                  </div>
+                  <div class="ov drag-ov" data-block>
+                    <span class="handle l"></span><span class="handle r"></span>
+                    <div class="ov-bar"><span class="bar-icon"><svg class="icon"><use href="#i-pause"/></svg></span><i></i><span class="bar-scene"><b>{{mock.general}}</b><span>{{mock.from}} → {{mock.to}} ▾</span></span><i></i><span class="bar-icon" data-lock><svg class="icon"><use href="#i-lock"/></svg></span><span class="bar-icon"><svg class="icon"><use href="#i-settings"/></svg></span></div>
+                    <div class="roll">
+                      <div class="line"><p class="src" lang="{{features.overlay.sub2.srcLang}}">{{features.overlay.sub2.src}}</p><p class="tgt">{{features.overlay.sub2.tgt}}</p></div>
+                    </div>
+                  </div>
+                  <div class="cursor"><svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.2 2.9 6.6 2.9-1.3-2.9-6.5h6.2Z"/></svg></div>
+                </div>
+              </div>
+            </div>
+            <h3>{{features.overlay.title}}</h3>
+            <p>{{features.overlay.body}}</p>
+          </article>
+
+          <article class="tile">
+            <div class="tile-stage wp-dusk-r">
+              <div class="studio" data-demo="capture" style="--w:640;--h:460" role="img" aria-label="{{features.capture.artLabel|plain}}">
+                <div class="cam">
+                  <div class="pn cap-pn on">
+                    <div class="pn-head">
+                      <img class="pn-av" src="/assets/sticker.webp" width="128" height="143" alt="">
+                      <div class="pn-status"><b>{{mock.translating}}</b><span data-stats data-today="{{mock.today|plain}}" data-session="{{mock.session|plain}}" data-lines="{{mock.lines|plain}}" data-one="{{mock.linesOne|plain}}" data-sec="42" data-n="9">{{mock.session}} 0:42</span></div>
+                      <span class="pn-btn"><svg class="icon"><use href="#i-pause"/></svg><span>{{mock.pause}}</span></span>
+                    </div>
+                    <div class="pn-body">
+                      <div class="pn-card">
+                        <div class="pn-row"><svg class="icon"><use href="#i-book"/></svg><span class="k">{{mock.scene}}</span><b>{{mock.general}}</b><svg class="icon chev"><use href="#i-chevron"/></svg></div>
+                        <div class="pn-langs"><span class="pn-sel">{{mock.from}}<svg class="icon chev"><use href="#i-chevron"/></svg></span><svg class="icon swap"><use href="#i-swap"/></svg><span class="pn-sel">{{mock.to}}<svg class="icon chev"><use href="#i-chevron"/></svg></span></div>
+                        <div class="pn-row" data-source><span class="levels"><i></i><i></i><i></i><i></i><i></i></span><span class="k">{{mock.source}}</span><b data-value>Chrome</b><svg class="icon chev"><use href="#i-chevron"/></svg></div>
+                      </div>
+                    </div>
+                  </div>
+                  <ul class="menu-mock cap-menu" data-menu>
+                    <li data-all><svg class="icon"><use href="#i-check"/></svg>{{mock.sourceAll}}</li>
+                    <li class="sep"></li>
+                    <li class="head">{{mock.playing}}</li>
+                    <li data-app>Chrome</li>
+                    <li>Steam</li>
+                    <li>Spotify</li>
+                  </ul>
+                  <div class="cursor"><svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.2 2.9 6.6 2.9-1.3-2.9-6.5h6.2Z"/></svg></div>
+                </div>
+              </div>
+            </div>
+            <h3>{{features.capture.title}}</h3>
+            <p>{{features.capture.body}}</p>
+          </article>
+
+          <article class="tile">
+            <div class="tile-stage wp-dusk-deep">
+              <div class="studio" data-demo="engines" style="--w:640;--h:460" role="img" aria-label="{{features.engines.artLabel|plain}}">
+                <div class="cam">
+                  <div class="win light eng">
+                    <div class="win-bar"><i></i><i></i><i></i><span class="win-title">{{mock.engines}}</span></div>
+                    <div class="eng-body">
+                      <div class="eng-row"><span>{{mock.asr}}</span><span class="seg"><b class="on">{{features.engines.local}}</b><b>{{features.engines.cloud}}</b></span></div>
+                      <div class="eng-row"><span>{{mock.mt}}</span><span class="seg" data-seg><b class="on" data-local>{{features.engines.local}}</b><b data-cloud>{{features.engines.cloud}}</b></span></div>
+                      <div class="eng-path" data-path>
+                        <span class="dev"><svg class="icon"><use href="#i-laptop"/></svg></span>
+                        <span class="wire"></span>
+                        <span class="svc"><svg class="icon"><use href="#i-cloud"/></svg></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="cursor"><svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.2 2.9 6.6 2.9-1.3-2.9-6.5h6.2Z"/></svg></div>
+                </div>
+              </div>
+            </div>
+            <h3>{{features.engines.title}}</h3>
+            <p>{{features.engines.body}}</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section paper" aria-labelledby="details-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">{{details.eyebrow}}</p>
+          <h2 id="details-title">{{details.title}}</h2>
+        </header>
+
+        <article class="feature">
+          <div class="feature-copy">
+            <p class="tag"><svg class="icon"><use href="#i-sparkles"/></svg>{{details.draft.tag}}</p>
+            <h3>{{details.draft.title}}</h3>
+            <p>{{details.draft.body}}</p>
+          </div>
+          <div class="feature-stage wp-dusk-r">
+            <div class="studio" data-demo="draft" style="--w:960;--h:640" role="img" aria-label="{{details.draft.artLabel|plain}}">
+              <div class="cam">
+                <div class="win player">
+                  <div class="win-bar"><i></i><i></i><i></i></div>
+                  <div class="view">
+                    <svg class="scene"><use href="#sc-night"/></svg>
+                    <span class="live-badge">LIVE</span>
+                    <div class="facecam" data-vt><img src="/assets/vtuber.webp" width="300" height="360" alt=""><canvas width="300" height="360"></canvas></div>
+                  </div>
+                </div>
+                <div class="ov draft-ov">
+                  <div class="roll">
+                    <div class="line"><p class="src" lang="{{details.draft.srcLang}}" data-src><span>{{details.draft.chunk1}}</span><span>{{details.draft.chunk2}}</span><span>{{details.draft.chunk3}}</span></p><p class="tgt" data-tgt data-draft="{{details.draft.draft|plain}}">{{details.draft.final}}</p></div>
+                  </div>
+                  <span class="note" data-note><span class="n-draft">{{details.draft.draftNote}}</span><span class="n-final">{{details.draft.finalNote}}</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature flip">
+          <div class="feature-copy">
+            <p class="tag"><svg class="icon"><use href="#i-book"/></svg>{{details.scenes.tag}}</p>
+            <h3>{{details.scenes.title}}</h3>
+            <p>{{details.scenes.body}}</p>
+          </div>
+          <div class="feature-stage wp-dusk">
+            <div class="studio" data-demo="scenes" style="--w:960;--h:640" role="img" aria-label="{{details.scenes.artLabel|plain}}">
+              <div class="cam">
+                <div class="win game scene-game">
+                  <div class="win-bar"><i></i><i></i><i></i></div>
+                  <div class="view"><svg class="scene"><use href="#sc-meteor"/></svg></div>
+                </div>
+                <div class="ov scene-ov">
+                  <div class="roll" data-roll>
+                    <div class="line" data-after><p class="src" lang="{{details.scenes.srcLang}}">{{details.scenes.srcAfter}}</p><p class="tgt">{{details.scenes.tgtAfter}}</p></div>
+                  </div>
+                </div>
+                <div class="pn scene-pn on">
+                  <div class="pn-head">
+                    <img class="pn-av" src="/assets/sticker.webp" width="128" height="143" alt="">
+                    <div class="pn-status"><b>{{mock.translating}}</b><span data-stats data-today="{{mock.today|plain}}" data-session="{{mock.session|plain}}" data-lines="{{mock.lines|plain}}" data-one="{{mock.linesOne|plain}}" data-sec="65" data-n="14">{{mock.session}} 1:05</span></div>
+                    <span class="pn-btn"><svg class="icon"><use href="#i-pause"/></svg><span>{{mock.pause}}</span></span>
+                  </div>
+                  <div class="pn-body">
+                    <div class="pn-card">
+                      <div class="pn-row" data-scene><svg class="icon"><use href="#i-book"/></svg><span class="k">{{mock.scene}}</span><b data-value>{{mock.sceneGame}}</b><svg class="icon chev"><use href="#i-chevron"/></svg></div>
+                      <div class="pn-langs"><span class="pn-sel">{{mock.from}}<svg class="icon chev"><use href="#i-chevron"/></svg></span><svg class="icon swap"><use href="#i-swap"/></svg><span class="pn-sel">{{mock.to}}<svg class="icon chev"><use href="#i-chevron"/></svg></span></div>
+                    </div>
+                  </div>
+                </div>
+                <ul class="menu-mock scene-menu" data-menu>
+                  <li data-general><svg class="icon"><use href="#i-check"/></svg>{{mock.general}}</li>
+                  <li data-game>{{mock.sceneGame}}</li>
+                </ul>
+                <div class="gloss" data-gloss>
+                  <p>{{details.scenes.glossary}}</p>
+                  <ul><li>{{details.scenes.term1}}</li><li>{{details.scenes.term2}}</li><li>{{details.scenes.term3}}</li></ul>
+                </div>
+                <template data-before><div class="line"><p class="src" lang="{{details.scenes.srcLang}}">{{details.scenes.srcBefore}}</p><p class="tgt">{{details.scenes.tgtBefore}}</p></div></template>
+                <div class="cursor"><svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.2 2.9 6.6 2.9-1.3-2.9-6.5h6.2Z"/></svg></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature">
+          <div class="feature-copy">
+            <p class="tag"><svg class="icon"><use href="#i-scan"/></svg>{{details.picture.tag}}</p>
+            <h3>{{details.picture.title}}</h3>
+            <p>{{details.picture.body}}</p>
+          </div>
+          <div class="feature-stage wp-dusk-deep">
+            <div class="studio" data-demo="picture" style="--w:960;--h:640" role="img" aria-label="{{details.picture.artLabel|plain}}">
+              <div class="cam">
+                <div class="win game vn">
+                  <div class="win-bar"><i></i><i></i><i></i></div>
+                  <div class="view">
+                    <svg class="scene"><use href="#sc-night"/></svg>
+                    <div class="dialogue" lang="{{details.picture.srcLang}}" data-box>
+                      <b>{{details.picture.srcName}}</b>
+                      <p>{{details.picture.src1}}<br>{{details.picture.src2}}</p>
+                      <i></i>
+                    </div>
+                  </div>
+                </div>
+                <div class="pic-dim" data-dim></div>
+                <div class="pic-sel" data-sel></div>
+                <div class="win light card-win" data-card>
+                  <div class="win-bar"><i></i><i></i><i></i><span class="win-title">{{mock.picture}}</span></div>
+                  <div class="card-body">
+                    <p data-text><b>{{details.picture.tgtName}}</b>{{details.picture.tgt1}}<br>{{details.picture.tgt2}}</p>
+                    <span class="card-copy"><svg class="icon"><use href="#i-copy"/></svg>{{start.copy}}</span>
+                  </div>
+                </div>
+                <div class="cursor"><svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.2 2.9 6.6 2.9-1.3-2.9-6.5h6.2Z"/></svg><svg class="cross" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20"/></svg></div>
+              </div>
+              <div class="keycast" data-keys></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section paper" aria-labelledby="uses-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">{{uses.eyebrow}}</p>
+          <h2 id="uses-title">{{uses.title}}</h2>
+        </header>
+        <ul class="uses">
+          <li class="use"><h3>{{uses.live.title}}</h3><div class="use-shot shot-live" aria-hidden="true"><svg class="scene"><use href="#sc-night"/></svg><span class="live-badge">LIVE</span><span class="mini-chat"><i></i><i></i><i></i><i></i></span><div class="use-sub"><p class="src" lang="{{uses.live.srcLang}}">{{uses.live.src}}</p><p class="tgt">{{uses.live.tgt}}</p></div></div></li>
+          <li class="use"><h3>{{uses.anime.title}}</h3><div class="use-shot shot-anime" aria-hidden="true"><svg class="scene"><use href="#sc-hill"/></svg><span class="player-bar"><svg class="icon"><use href="#i-play"/></svg><i><b></b></i></span><div class="use-sub"><p class="src" lang="{{uses.anime.srcLang}}">{{uses.anime.src}}</p><p class="tgt">{{uses.anime.tgt}}</p></div></div></li>
+          <li class="use"><h3>{{uses.vtuber.title}}</h3><div class="use-shot shot-vtuber" aria-hidden="true"><img class="avatar" src="/assets/vtuber.webp" width="300" height="360" alt="" loading="lazy"><span class="live-badge">LIVE</span><div class="use-sub"><p class="src" lang="{{uses.vtuber.srcLang}}">{{uses.vtuber.src}}</p><p class="tgt">{{uses.vtuber.tgt}}</p></div></div></li>
+          <li class="use"><h3>{{uses.games.title}}</h3><div class="use-shot shot-games" aria-hidden="true"><svg class="scene"><use href="#sc-battle"/></svg><div class="use-sub"><p class="src" lang="{{uses.games.srcLang}}">{{uses.games.src}}</p><p class="tgt">{{uses.games.tgt}}</p></div></div></li>
+          <li class="use"><h3>{{uses.meetings.title}}</h3><div class="use-shot shot-meetings" aria-hidden="true"><span class="call"><i></i><i class="talk"></i><i></i><i></i></span><span class="call-bar"><i></i><i></i><i class="end"></i></span><div class="use-sub"><p class="src" lang="{{uses.meetings.srcLang}}">{{uses.meetings.src}}</p><p class="tgt">{{uses.meetings.tgt}}</p></div></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="start" class="section paper" aria-labelledby="start-title">
+      <div class="wrap start-grid">
+        <div>
+          <header class="section-head left">
+            <p class="eyebrow">{{start.eyebrow}}</p>
+            <h2 id="start-title">{{start.title}}</h2>
+          </header>
+          <ol class="steps">
+            <li>
+              <h3>{{start.install.title}}</h3>
+              <p>{{start.install.body}}</p>
+              <a class="btn btn-primary step-download" href="https://github.com/ACAne0320/Tomoru/releases/latest" data-download>
+                <svg class="icon"><use href="#i-download"/></svg>
+                <span>{{hero.download}}<small data-platform>{{hero.platforms}}</small></span>
+              </a>
+              <details class="terminal">
+                <summary>{{start.terminal}}<svg class="icon"><use href="#i-chevron"/></svg></summary>
+                <div class="cmd">
+                  <span class="cmd-os">macOS<br>Linux</span>
+                  <code>curl -fsSL https://github.com/ACAne0320/Tomoru/releases/latest/download/install.sh | sh</code>
+                  <button class="copy" type="button" data-copy aria-label="{{start.copyMac|plain}}"><svg class="icon i-copy"><use href="#i-copy"/></svg><svg class="icon i-done"><use href="#i-check"/></svg><span>{{start.copy}}</span></button>
+                </div>
+                  <div class="cmd">
+                  <span class="cmd-os">Windows</span>
+                  <code>irm https://github.com/ACAne0320/Tomoru/releases/latest/download/install.ps1 | iex</code>
+                  <button class="copy" type="button" data-copy aria-label="{{start.copyWindows|plain}}"><svg class="icon i-copy"><use href="#i-copy"/></svg><svg class="icon i-done"><use href="#i-check"/></svg><span>{{start.copy}}</span></button>
+                </div>
+              </details>
+            </li>
+            <li><h3>{{start.choose.title}}</h3><p>{{start.choose.body}}</p></li>
+            <li><h3>{{start.try.title}}</h3><p>{{start.try.body}}</p></li>
+          </ol>
+        </div>
+        <div class="start-stage wp-dusk-r">
+          <div class="studio" data-demo="guide" style="--w:820;--h:600" role="img" aria-label="{{start.shotAlt|plain}}">
+            <div class="cam">
+              <div class="win light guide-win">
+                <div class="guide-left">
+                  <p class="guide-lights"><i></i><i></i><i></i></p>
+                  <p class="guide-crumbs"><span>{{guide.setup}}</span> › <b>{{guide.try}}</b> › <span>{{guide.start}}</span></p>
+                  <i class="guide-progress"></i>
+                  <h4>{{guide.title}}</h4>
+                  <p class="guide-body">{{guide.body}}</p>
+                  <span class="guide-play" data-play><svg class="icon"><use href="#i-play"/></svg>{{guide.play}}</span>
+                  <ul class="checks">
+                    <li class="done" data-check><span class="dot"><svg class="icon"><use href="#i-check"/></svg></span>{{guide.hearing}}</li>
+                    <li class="done" data-check><span class="dot"><svg class="icon"><use href="#i-check"/></svg></span>{{guide.recognizing}}</li>
+                    <li class="done" data-check><span class="dot"><svg class="icon"><use href="#i-check"/></svg></span>{{guide.translating}}</li>
+                  </ul>
+                  <p class="guide-foot"><span>{{guide.back}}</span><b class="go" data-next data-skip="{{guide.skip|plain}}">{{guide.next}}</b></p>
+                </div>
+                <div class="guide-stage">
+                  <div class="ov guide-ov">
+                    <div class="roll" data-roll>
+                      <div class="line old"><p class="src" lang="{{js.rollLang}}">{{hero.line1.src}}</p><p class="tgt">{{hero.line1.tgt}}</p></div>
+                      <div class="line"><p class="src" lang="{{js.rollLang}}">{{hero.line2.src}}</p><p class="tgt">{{hero.line2.tgt}}</p></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="cursor"><svg viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.4-4.2 2.9 6.6 2.9-1.3-2.9-6.5h6.2Z"/></svg></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy" class="section paper" aria-labelledby="privacy-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">{{privacy.eyebrow}}</p>
+          <h2 id="privacy-title">{{privacy.title}}</h2>
+        </header>
+        <ul class="cards">
+          <li class="card"><span class="card-icon"><svg class="icon"><use href="#i-mic-off"/></svg></span><h3>{{privacy.mic.title}}</h3><p>{{privacy.mic.body}}</p></li>
+          <li class="card"><span class="card-icon"><svg class="icon"><use href="#i-laptop"/></svg></span><h3>{{privacy.local.title}}</h3><p>{{privacy.local.body}}</p></li>
+          <li class="card"><span class="card-icon"><svg class="icon"><use href="#i-history"/></svg></span><h3>{{privacy.history.title}}</h3><p>{{privacy.history.body}}</p></li>
+          <li class="card"><span class="card-icon"><svg class="icon"><use href="#i-eye-off"/></svg></span><h3>{{privacy.telemetry.title}}</h3><p>{{privacy.telemetry.body}}</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section night mascot-section" aria-labelledby="mascot-title">
+      <div class="sky" aria-hidden="true"></div>
+      <div class="wrap mascot-grid" data-anim>
+        <div class="mascot-art">
+          <div class="mascot-pic">
+            <img class="m-asleep" src="/assets/mascot-asleep.webp" width="400" height="448" loading="lazy" decoding="async" alt="">
+            <img class="m-awake" src="/assets/mascot.webp" width="400" height="448" loading="lazy" decoding="async" alt="{{mascot.alt|plain}}">
+          </div>
+        </div>
+        <div class="mascot-copy">
+          <p class="eyebrow">{{mascot.eyebrow}}</p>
+          <h2 id="mascot-title">{{mascot.title}}</h2>
+          <p>{{mascot.name}}</p>
+          <p>{{mascot.tray}}</p>
+          <div class="menubar" aria-hidden="true">
+            <svg viewBox="0 0 320 40">
+              <rect width="320" height="40" rx="10" fill="#fff" fill-opacity=".08"/>
+              <g class="tray tray-idle"><svg x="150" y="10.8" width="20" height="18.4" viewBox="0 -2.4 20 18.4"><g transform="rotate(-10 10 9)" fill="#fbf3e2"><path fill-rule="evenodd" d="M1 17L1 8.6C1 3.6 5 .8 10 .8C15 .8 19 3.6 19 8.6L19 17L15.6 17L15.6 10.6Q14.8 8.2 12.6 7.5Q13 9.2 12.3 10.7Q10.9 8.3 7.9 7.7Q8.7 9.6 7.7 11.1Q6.3 9.4 4.4 9.8L4.4 17Z"/><path d="M9.5 1.3C9.1-1.1 11.5-2.4 13.7-1.4C14.4-1.1 14.7-.4 14.5.2C13.9-.6 12.5-1 11.3-.2C10.9.2 10.9.8 11 1.3Z"/><path d="M6.1 13.6q1.4 1.4 2.8 0M11.1 13.6q1.4 1.4 2.8 0" fill="none" stroke="#fbf3e2" stroke-width="1.35" stroke-linecap="round"/></g></svg></g>
+              <g class="tray tray-on"><svg x="150" y="10.8" width="20" height="18.4" viewBox="0 -2.4 20 18.4"><g transform="rotate(-10 10 9)" fill="#fbf3e2"><path fill-rule="evenodd" d="M1 17L1 8.6C1 3.6 5 .8 10 .8C15 .8 19 3.6 19 8.6L19 17L15.6 17L15.6 10.6Q14.8 8.2 12.6 7.5Q13 9.2 12.3 10.7Q10.9 8.3 7.9 7.7Q8.7 9.6 7.7 11.1Q6.3 9.4 4.4 9.8L4.4 17Z"/><path d="M9.5 1.3C9.1-1.1 11.5-2.4 13.7-1.4C14.4-1.1 14.7-.4 14.5.2C13.9-.6 12.5-1 11.3-.2C10.9.2 10.9.8 11 1.3Z"/><ellipse cx="7.5" cy="13.6" rx="1.15" ry="1.65"/><ellipse cx="12.5" cy="13.6" rx="1.15" ry="1.65"/></g></svg></g>
+              <g fill="none" stroke="#d3cff6" stroke-width="1.6" stroke-linecap="round" opacity=".8">
+                <path d="M196 17a9 9 0 0 1 12 0M199 20.5a4.5 4.5 0 0 1 6 0"/><circle cx="202" cy="24" r=".9" fill="#d3cff6"/>
+                <rect x="222" y="14" width="20" height="11" rx="3"/><path d="M244.5 18v3"/>
+              </g>
+              <rect x="224" y="16" width="13" height="7" rx="1.5" fill="#d3cff6" opacity=".8"/>
+              <text class="t-label" x="300" y="25" text-anchor="end">21:30</text>
+              <text class="t-label tray-idle" x="20" y="25">{{mascot.idle}}</text>
+              <text class="t-label tray-on lit" x="20" y="25">{{mascot.on}}</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="section night callback" aria-labelledby="callback-title">
+      <div class="sky" aria-hidden="true"></div>
+      <div class="wrap callback-inner">
+        <h2 id="callback-title"><span class="wordmark">Tomoru</span><span class="claim">{{hero.claim}}</span></h2>
+        <p class="lead">{{callback.lead}}</p>
+        <div class="cta-row center">
+          <a class="btn btn-primary btn-lg" href="https://github.com/ACAne0320/Tomoru/releases/latest" data-download>
+            <svg class="icon"><use href="#i-download"/></svg>
+            <span>{{hero.download}}<small data-platform>{{hero.platforms}}</small></span>
+          </a>
+          <a class="btn btn-glass btn-lg" href="https://github.com/ACAne0320/Tomoru">
+            <svg class="icon"><use href="#i-github"/></svg><span>{{hero.source}}</span>
+          </a>
+        </div>
+        <p class="alt-source" data-alt hidden>{{hero.altSource}} <a data-from="github">GitHub</a> · <a data-from="cloudflare">Cloudflare</a></p>
+        <p class="req">{{callback.req}}</p>
+      </div>
+      <svg class="hills hills-back" viewBox="0 0 1440 140" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs><radialGradient id="cb-glow"><stop offset="0" stop-color="#f5a524" stop-opacity=".45"/><stop offset="1" stop-color="#f5a524" stop-opacity="0"/></radialGradient></defs>
+        <path d="M0 78Q240 40 480 66T960 58T1440 70V140H0Z" fill="#241f5c"/>
+        <path d="M0 100Q300 66 600 96Q720 106 840 96Q1140 66 1440 100V140H0Z" fill="#1b1949"/>
+        <g class="lamp" transform="translate(300 81)"><circle cy="-30" r="30" fill="url(#cb-glow)"/><path d="M0 0V-58M0-58h-14" stroke="#3a2a6e" stroke-width="3" fill="none"/><line x1="-14" y1="-58" x2="-14" y2="-46" stroke="#d3cff6" stroke-opacity=".35"/><rect x="-23" y="-46" width="18" height="22" rx="8" fill="#f5a524"/><rect x="-18" y="-24" width="8" height="3" fill="#8a5200"/></g>
+        <g class="lamp" transform="translate(1150 82) scale(-1 1)"><circle cy="-30" r="30" fill="url(#cb-glow)"/><path d="M0 0V-58M0-58h-14" stroke="#3a2a6e" stroke-width="3" fill="none"/><line x1="-14" y1="-58" x2="-14" y2="-46" stroke="#d3cff6" stroke-opacity=".35"/><rect x="-23" y="-46" width="18" height="22" rx="8" fill="#f5a524"/><rect x="-18" y="-24" width="8" height="3" fill="#8a5200"/></g>
+        <g transform="translate(520 64) scale(.6)"><circle cy="-30" r="30" fill="url(#cb-glow)"/><path d="M0 0V-58M0-58h-14" stroke="#3a2a6e" stroke-width="3" fill="none"/><rect x="-23" y="-46" width="18" height="22" rx="8" fill="#f5a524"/></g>
+        <g transform="translate(930 60) scale(-.6 .6)"><circle cy="-30" r="30" fill="url(#cb-glow)"/><path d="M0 0V-58M0-58h-14" stroke="#3a2a6e" stroke-width="3" fill="none"/><rect x="-23" y="-46" width="18" height="22" rx="8" fill="#f5a524"/></g>
+      </svg>
+      <img class="peek" src="/assets/peeking-penguin.webp" width="1254" height="1254" loading="lazy" decoding="async" alt="{{callback.peekAlt|plain}}">
+      <svg class="hills hills-front" viewBox="0 0 1440 140" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <path d="M0 122Q360 96 720 116Q1080 96 1440 122V140H0Z" fill="#13123a"/>
+      </svg>
+    </section>
+  </main>
+
+  {{>footer.html}}
+
+  <script type="application/json" id="strings">{{js|json}}</script>
+  <script src="/main.js" defer></script>
+  <script src="/studio.js" defer></script>
+</body>
+</html>

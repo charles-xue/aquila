@@ -1,0 +1,2864 @@
+{
+  "@@locale": "en",
+  "tagline": "Live translated subtitles for anything you watch.",
+  "@tagline": {
+    "description": "Under the app's name, where it introduces itself."
+  },
+  "mygo.appDescription": "Live translated subtitles for anything you watch",
+  "statusPreparing": "Getting ready to listen…",
+  "@statusPreparing": {
+    "description": "Where the subtitles show, while recognition starts."
+  },
+  "statusDownloading": "Downloading speech recognition for this language…",
+  "@statusDownloading": {
+    "description": "Where the subtitles show, while the system downloads recognition for the spoken language (about 20 s)."
+  },
+  "statusNoPermission": "Tomoru can't hear your Mac. Allow it in System Settings › Privacy & Security › Screen & System Audio Recording.",
+  "@statusNoPermission": {
+    "description": "Where the subtitles show, when the System Audio Recording permission is off. Name the settings as System Settings does in the language."
+  },
+  "statusStopped": "Stopped: {reason}",
+  "@statusStopped": {
+    "description": "Where the subtitles show, when they stopped on an error, translated or not.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "the engine exited"
+      }
+    }
+  },
+  "translationFailed": "Couldn't translate this line.",
+  "@translationFailed": {
+    "description": "Under a subtitle line whose translation failed."
+  },
+  "translationFailedCloud": "Index-Translate's cloud isn't answering. Try again later, or choose a local model or your own API in Settings › Speech & translation.",
+  "@translationFailedCloud": {
+    "description": "In the first-run guide, under the translation check, when lines failed to translate with Index-Translate's cloud: it may be down."
+  },
+  "translationSkipped": "Skipped: translating fell behind.",
+  "@translationSkipped": {
+    "description": "Under a subtitle line, and in the history, when its translation was skipped because translating fell behind."
+  },
+  "translationKeyRefused": "The translation API refused the key. Check it in Settings › Speech & translation.",
+  "@translationKeyRefused": {
+    "description": "Under a subtitle line whose translation failed because the translation API refused the API key (HTTP 401 or 403)."
+  },
+  "translationLimited": "The translation API is limiting requests, or the quota is used up.",
+  "@translationLimited": {
+    "description": "Under a subtitle line whose translation failed because the translation API is rate limiting, or the account's quota or balance ran out (HTTP 429 or 402)."
+  },
+  "translationNotAnswering": "The translation service isn't answering.",
+  "@translationNotAnswering": {
+    "description": "Under a subtitle line whose translation failed because the translation service could not be reached or did not answer in time."
+  },
+  "spokenLanguage": "Spoken language",
+  "@spokenLanguage": {
+    "description": "Label of the menu of the language spoken in the video."
+  },
+  "translateInto": "Translate into",
+  "@translateInto": {
+    "description": "Label of the menu of the language to translate into."
+  },
+  "swapLanguages": "Swap languages",
+  "@swapLanguages": {
+    "description": "Button that swaps the spoken language and the one to translate into."
+  },
+  "source": "Sound from",
+  "@source": {
+    "description": "Label of the menu of what to hear: all the system's sound, or one app's."
+  },
+  "sourceAll": "All system sound",
+  "@sourceAll": {
+    "description": "In the menu of what to hear: everything the computer plays."
+  },
+  "sourcePlaying": "Playing",
+  "@sourcePlaying": {
+    "description": "Heading in the menu of what to hear, over the apps playing sound now."
+  },
+  "sourceOtherApps": "Other apps",
+  "@sourceOtherApps": {
+    "description": "Heading in the menu of what to hear, over the other running apps."
+  },
+  "sourceNotRunning": "{app} (not running)",
+  "@sourceNotRunning": {
+    "description": "In the menu of what to hear: the app chosen, which is not running now.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Safari"
+      }
+    }
+  },
+  "shortcut": "Start / pause",
+  "@shortcut": {
+    "description": "Label of the global shortcut that starts and pauses translating."
+  },
+  "shortcutRecording": "Press the new shortcut",
+  "@shortcutRecording": {
+    "description": "In the shortcut field while it records a new global shortcut, before any key is pressed."
+  },
+  "shortcutChange": "Click to change",
+  "@shortcutChange": {
+    "description": "Tooltip of the shortcut field, whose keycaps a click records anew."
+  },
+  "shortcutNeedsModifier": "Include ⌃, ⌥ or ⌘",
+  "@shortcutNeedsModifier": {
+    "description": "Under the shortcut field, when the keys pressed have no Control, Option or Command."
+  },
+  "shortcutTaken": "{keys} can't be used; another app may have it",
+  "@shortcutTaken": {
+    "description": "Under the shortcut field, when the system refused the shortcut pressed.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌘Space"
+      }
+    }
+  },
+  "uiLanguage": "Language",
+  "@uiLanguage": {
+    "description": "Label of the menu of the language the app's own words are in."
+  },
+  "uiLanguageSystem": "Same as the system",
+  "@uiLanguageSystem": {
+    "description": "In the menu of the app's language: follow the system's."
+  },
+  "autoStart": "Start translating when Tomoru opens",
+  "@autoStart": {
+    "description": "A setting's name."
+  },
+  "autoStartSubtitles": "Start subtitles when Tomoru opens",
+  "@autoStartSubtitles": {
+    "description": "autoStart, while the subtitles show the original only."
+  },
+  "pauseAfterLabel": "Pause when subtitles stop",
+  "@pauseAfterLabel": {
+    "description": "A switch: translating pauses by itself when no new subtitles come for some minutes, so it isn't left on by mistake."
+  },
+  "pauseWait": "Minutes before pausing",
+  "@pauseWait": {
+    "description": "A setting under Pause when subtitles stop: how many minutes without new subtitles first."
+  },
+  "pauseWaitLess": "Pause sooner",
+  "@pauseWaitLess": {
+    "description": "Button: pause sooner, to the five minutes below."
+  },
+  "pauseWaitMore": "Pause later",
+  "@pauseWaitMore": {
+    "description": "Button: pause later, to the five minutes above."
+  },
+  "hideFromCapture": "Hide subtitles from screen recording",
+  "@hideFromCapture": {
+    "description": "A setting's name."
+  },
+  "openAtLogin": "Open at login",
+  "@openAtLogin": {
+    "description": "A setting's name."
+  },
+  "prefsNetwork": "Network",
+  "@prefsNetwork": {
+    "description": "A card's title in Preferences: how the app reaches the cloud."
+  },
+  "useProxy": "Use a proxy",
+  "@useProxy": {
+    "description": "A switch in Preferences: reach the cloud through a proxy."
+  },
+  "useProxyDesc": "Cloud recognition and translation, and model downloads, go through it. Models on this computer don't.",
+  "@useProxyDesc": {
+    "description": "Under the switch that uses a proxy: what goes through it."
+  },
+  "proxyAddress": "Proxy address",
+  "@proxyAddress": {
+    "description": "A field's name in Preferences: the address of the user's proxy."
+  },
+  "proxySystem": "Empty for the system's: {proxy}",
+  "@proxySystem": {
+    "description": "Under the proxy address: empty, the system's proxy is used, which is this one.",
+    "placeholders": {
+      "proxy": {
+        "type": "String",
+        "example": "127.0.0.1:7897"
+      }
+    }
+  },
+  "proxySystemNone": "Empty for the system's proxy; the system has none set now.",
+  "@proxySystemNone": {
+    "description": "Under the proxy address: empty, the system's proxy is used, and the system has none."
+  },
+  "proxyInvalid": "Not a proxy address, so the cloud can't be reached: try one like 127.0.0.1:7890 or socks5://127.0.0.1:1080.",
+  "@proxyInvalid": {
+    "description": "Under the proxy address, when what is typed is no address."
+  },
+  "settingsTitle": "Tomoru Settings",
+  "@settingsTitle": {
+    "description": "The settings window's title."
+  },
+  "tabGeneral": "Preferences",
+  "@tabGeneral": {
+    "description": "A page of the settings."
+  },
+  "tabSubtitles": "Subtitle style",
+  "@tabSubtitles": {
+    "description": "A page of the settings."
+  },
+  "tabEngines": "Speech & translation",
+  "@tabEngines": {
+    "description": "A page of the settings, and a step of the first-run guide: speech recognition and translation."
+  },
+  "tabAbout": "About",
+  "@tabAbout": {
+    "description": "A page of the settings."
+  },
+  "styleLabel": "Background",
+  "@styleLabel": {
+    "description": "Label of the subtitles' style: on a box, or text alone."
+  },
+  "styleBox": "Box",
+  "@styleBox": {
+    "description": "A subtitle style: on a dark box, as closed captions."
+  },
+  "styleImmersive": "Immersive",
+  "@styleImmersive": {
+    "description": "A subtitle style: the text alone, as a film's."
+  },
+  "boxOpacity": "Box opacity",
+  "@boxOpacity": {
+    "description": "Label of a slider: how opaque the dark box behind the subtitles is, in percent."
+  },
+  "alignLabel": "Alignment",
+  "@alignLabel": {
+    "description": "Label of the subtitles' alignment."
+  },
+  "alignLeft": "Left",
+  "@alignLeft": {
+    "description": "An alignment."
+  },
+  "alignCenter": "Center",
+  "@alignCenter": {
+    "description": "An alignment."
+  },
+  "edgeLabel": "Text edge",
+  "@edgeLabel": {
+    "description": "Label of what goes around the subtitles' letters."
+  },
+  "edgeNone": "None",
+  "@edgeNone": {
+    "description": "A text edge."
+  },
+  "edgeOutline": "Outline",
+  "@edgeOutline": {
+    "description": "A text edge."
+  },
+  "edgeShadow": "Shadow",
+  "@edgeShadow": {
+    "description": "A text edge."
+  },
+  "edgeColor": "Edge color",
+  "@edgeColor": {
+    "description": "Label of the text edge's color."
+  },
+  "fontLabel": "Font",
+  "@fontLabel": {
+    "description": "Label of the subtitles' font."
+  },
+  "fontSystem": "System",
+  "@fontSystem": {
+    "description": "A font: the system's."
+  },
+  "fontSerif": "Serif",
+  "@fontSerif": {
+    "description": "A font: Song / Mincho."
+  },
+  "fontRounded": "Rounded",
+  "@fontRounded": {
+    "description": "A font: rounded sans-serif."
+  },
+  "fontMore": "More fonts",
+  "@fontMore": {
+    "description": "Menu item opening the list of the system's fonts; the app adds an ellipsis."
+  },
+  "fontSearch": "Search fonts",
+  "@fontSearch": {
+    "description": "Placeholder and label of the field that filters the system's fonts by name."
+  },
+  "fontNoMatch": "No fonts match",
+  "@fontNoMatch": {
+    "description": "Shown in the font list when no font's name has what was typed."
+  },
+  "srcSize": "Original text size",
+  "@srcSize": {
+    "description": "Label of the size of the original text."
+  },
+  "tgtSize": "Translation size",
+  "@tgtSize": {
+    "description": "Label of the size of the translation."
+  },
+  "textOpacity": "Text opacity",
+  "@textOpacity": {
+    "description": "Label of a slider: how opaque the subtitles' text is, in percent."
+  },
+  "srcColor": "Original text color",
+  "@srcColor": {
+    "description": "Label of the color of the original text."
+  },
+  "tgtColor": "Translation color",
+  "@tgtColor": {
+    "description": "Label of the color of the translation."
+  },
+  "customColor": "Custom color",
+  "@customColor": {
+    "description": "Name of the swatch after the preset colors that opens a color picker, for any color."
+  },
+  "colorScheme": "Color scheme",
+  "@colorScheme": {
+    "description": "Label of the row of color schemes of the subtitles, each setting the colors of the original, the translation and the edge."
+  },
+  "schemeClassic": "Classic",
+  "@schemeClassic": {
+    "description": "A color scheme: white original, light yellow translation, black edge. The default."
+  },
+  "schemeIce": "Ice",
+  "@schemeIce": {
+    "description": "A color scheme: white original, light blue translation, navy edge."
+  },
+  "schemeAmber": "Amber",
+  "@schemeAmber": {
+    "description": "A color scheme: white original, light orange translation, dark brown edge."
+  },
+  "schemeSakura": "Sakura",
+  "@schemeSakura": {
+    "description": "A color scheme, after cherry blossoms: white original, light pink translation, dark plum edge."
+  },
+  "schemeMint": "Mint",
+  "@schemeMint": {
+    "description": "A color scheme: white original, light green translation, black edge."
+  },
+  "schemeFocus": "Focus",
+  "@schemeFocus": {
+    "description": "A color scheme: gray original and white translation, which stands out. Keep it short: it is the tooltip of a small swatch."
+  },
+  "displayLabel": "Show",
+  "@displayLabel": {
+    "description": "Label of what the subtitles show."
+  },
+  "displayBoth": "Original + translation",
+  "@displayBoth": {
+    "description": "The subtitles show both."
+  },
+  "displayTgt": "Translation only",
+  "@displayTgt": {
+    "description": "The subtitles show the translation alone."
+  },
+  "displaySrc": "Original only",
+  "@displaySrc": {
+    "description": "The subtitles show the original alone, and nothing is translated."
+  },
+  "shownLabel": "Sentences at once",
+  "@shownLabel": {
+    "description": "Label of how many sentences show at once."
+  },
+  "olderOpacity": "Earlier subtitles' opacity",
+  "@olderOpacity": {
+    "description": "Label of a slider: how opaque the subtitles above the newest one are, in percent; those farther up are fainter still."
+  },
+  "shownFewer": "Show one fewer",
+  "@shownFewer": {
+    "description": "Button: show one sentence fewer at once."
+  },
+  "shownMore": "Show one more",
+  "@shownMore": {
+    "description": "Button: show one sentence more at once."
+  },
+  "hideAfterLabel": "Hide when subtitles stop",
+  "@hideAfterLabel": {
+    "description": "A switch: the subtitles go when no new ones come for a few seconds. The app hears the computer's sound, not people, so it names subtitles, not speech."
+  },
+  "hideWait": "Seconds before hiding",
+  "@hideWait": {
+    "description": "A setting under Hide when nobody speaks: how many seconds the subtitles stay first."
+  },
+  "hideWaitLess": "One second sooner",
+  "@hideWaitLess": {
+    "description": "Button: hide the subtitles one second sooner."
+  },
+  "hideWaitMore": "One second later",
+  "@hideWaitMore": {
+    "description": "Button: hide the subtitles one second later."
+  },
+  "adjustPosition": "Adjust position",
+  "@adjustPosition": {
+    "description": "Button that shows the subtitles' frame to move them."
+  },
+  "resetStyle": "Reset style",
+  "@resetStyle": {
+    "description": "Button that sets the subtitles' look back to the defaults."
+  },
+  "enginesAsr": "Speech recognition",
+  "@enginesAsr": {
+    "description": "Heading: the engines that turn speech into text."
+  },
+  "engineApple": "Apple Speech",
+  "@engineApple": {
+    "description": "The name of Apple's speech recognition."
+  },
+  "engineDeleted": "Deleted API",
+  "@engineDeleted": {
+    "description": "An engine's name, where the user's API chosen is one they deleted."
+  },
+  "tagLocal": "On device",
+  "@tagLocal": {
+    "description": "A tag: it runs on this computer."
+  },
+  "tagBuiltIn": "Built in",
+  "@tagBuiltIn": {
+    "description": "A tag: it comes with the system."
+  },
+  "engineAppleDescription": "Fast. Good at Japanese, English, Korean.",
+  "@engineAppleDescription": {
+    "description": "Under Apple's speech recognition."
+  },
+  "enginesMt": "Translation",
+  "@enginesMt": {
+    "description": "Heading: the engines that translate."
+  },
+  "tagCloud": "Cloud",
+  "@tagCloud": {
+    "description": "A tag: it runs on a server."
+  },
+  "tagRecommended": "Recommended",
+  "@tagRecommended": {
+    "description": "A tag beside the name of the local translation model to pick, Index-Translate 9B. One short word."
+  },
+  "engineCloudThanks": "Free, thanks to the bilibili team",
+  "@engineCloudThanks": {
+    "description": "In the settings, under Index-Translate 35B in the cloud's list: thanks to the team that serves it free. A few words: a Star button is beside it."
+  },
+  "cloudSendsText": "The cloud service you choose receives the recognized text.",
+  "@cloudSendsText": {
+    "description": "Under the cloud's translation services, in the settings and the guide: what leaves the computer. One short line."
+  },
+  "draftLabel": "Translate ahead",
+  "@draftLabel": {
+    "description": "A setting's name: translating sentences before they end."
+  },
+  "draftDesc": "Shows an early draft before a sentence ends",
+  "@draftDesc": {
+    "description": "Under Translate ahead, on one line: what it does."
+  },
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "description": "The app's version, in About.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "0.1.0"
+      }
+    }
+  },
+  "aboutWebsite": "Website",
+  "@aboutWebsite": {
+    "description": "About, a button beside GitHub at the right of the app's name: opens the app's website."
+  },
+  "aboutLicense": "Free software, under the GPL-3.0",
+  "@aboutLicense": {
+    "description": "In About: the app's license."
+  },
+  "aboutLicenses": "Third-party licenses",
+  "@aboutLicenses": {
+    "description": "About: the button opening the directory of the licenses of all the third-party works the app ships with."
+  },
+  "creditTranslation": "Translation model",
+  "@creditTranslation": {
+    "description": "About, the works the app is built on: what the translation model (Index-Translate) is."
+  },
+  "creditLocalModels": "Local models",
+  "@creditLocalModels": {
+    "description": "About, the works the app is built on: what runs the local models (llama.cpp)."
+  },
+  "creditRecognition": "Speech recognition",
+  "@creditRecognition": {
+    "description": "About, the works the app is built on: what recognizes speech (sherpa-onnx)."
+  },
+  "creditVoice": "Voice detection",
+  "@creditVoice": {
+    "description": "About, the works the app is built on: what tells when someone speaks (Silero VAD)."
+  },
+  "creditUI": "UI",
+  "@creditUI": {
+    "description": "About, the works the app is built on: what draws the interface (MyGo)."
+  },
+  "creditIcons": "Icons",
+  "@creditIcons": {
+    "description": "About, the works the app is built on: the icons (Lucide)."
+  },
+  "aboutGuide": "First-run guide",
+  "@aboutGuide": {
+    "description": "About: the row of the first-run guide, beside the button running it again."
+  },
+  "aboutRerun": "Run again",
+  "@aboutRerun": {
+    "description": "About: the button running the first-run guide again."
+  },
+  "aboutLogs": "Logs",
+  "@aboutLogs": {
+    "description": "About: the row of the log files, beside the button showing them in Finder, to attach to a report."
+  },
+  "start": "Start",
+  "@start": {
+    "description": "Button that starts translating."
+  },
+  "pauseShort": "Pause",
+  "@pauseShort": {
+    "description": "The menu bar panel's button that pauses translating: short, as start."
+  },
+  "shortcutHint": "{keys} start / pause",
+  "@shortcutHint": {
+    "description": "At the bottom of the menu bar panel.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌥⇧T"
+      }
+    }
+  },
+  "aboutTomoru": "About Tomoru",
+  "@aboutTomoru": {
+    "description": "The menu bar icon's menu: opens the About page."
+  },
+  "quitTomoru": "Quit Tomoru",
+  "@quitTomoru": {
+    "description": "Menu bar panel, the last icon's tooltip, and the menu bar icon's menu: quits the app."
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "The settings button on the subtitles' toolbar, as a tooltip."
+  },
+  "dragHint": "Drag here to place the subtitles",
+  "@dragHint": {
+    "description": "On the hovered subtitle area, while it is empty."
+  },
+  "adjustHint": "The subtitles go here · point here to drag them",
+  "@adjustHint": {
+    "description": "On the subtitle area's frame, shown to find it."
+  },
+  "dragSubtitles": "Drag subtitles",
+  "@dragSubtitles": {
+    "description": "For assistive technology: the area that drags the subtitles."
+  },
+  "resizeWidth": "Resize",
+  "@resizeWidth": {
+    "description": "For assistive technology: a handle that resizes the subtitle area."
+  },
+  "lockedToast": "Locked. To move them again, rest the pointer on them and click the lock.",
+  "@lockedToast": {
+    "description": "Over the subtitles, once locked."
+  },
+  "pause": "Pause translating",
+  "@pause": {
+    "description": "The action that pauses translating: the home page's button, the menu bar icon's menu and the subtitles' toolbar."
+  },
+  "pauseSubtitles": "Pause subtitles",
+  "@pauseSubtitles": {
+    "description": "pause, while the subtitles show the original only."
+  },
+  "startTranslating": "Start translating",
+  "@startTranslating": {
+    "description": "Button, and tooltip of the subtitles' toolbar."
+  },
+  "startSubtitles": "Start subtitles",
+  "@startSubtitles": {
+    "description": "The button that starts, in place of startTranslating, while the subtitles show the original only."
+  },
+  "lockTooltip": "Lock: only the text stays, and clicks go through",
+  "@lockTooltip": {
+    "description": "Tooltip of the subtitles' toolbar."
+  },
+  "noticeRetry": "{error} · press {keys} to try again",
+  "@noticeRetry": {
+    "description": "Where the subtitles show, after an error stopped translating.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "Couldn't hear the system's sound."
+      },
+      "keys": {
+        "type": "String",
+        "example": "⌥⇧T"
+      }
+    }
+  },
+  "noticeSlowNetwork": "The network is unstable: subtitles may come late. Check your network or proxy.",
+  "@noticeSlowNetwork": {
+    "description": "Where the subtitles show, while translating: the cloud recognition's network is slow, its text comes late."
+  },
+  "noticePaused": "Paused",
+  "@noticePaused": {
+    "description": "Where the subtitles show, beside a pause mark: while paused from their toolbar, or for a few seconds after paused by the shortcut or the menus."
+  },
+  "noticeQuiet": "No subtitles for {minutes} min",
+  "@noticeQuiet": {
+    "description": "After noticePaused, for a few seconds after translating stopped by itself because nothing new was said for that long.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "noticeListening": "Listening",
+  "@noticeListening": {
+    "description": "Where the subtitles show, beside bars moving with what is heard, for a few seconds after listening starts."
+  },
+  "noticeReady": "Tomoru is ready",
+  "@noticeReady": {
+    "description": "Where the subtitles show, beside Tomoru's eyes, for a few seconds after the app opens without translating."
+  },
+  "sampleNoteRunning": "Sample subtitles · when someone speaks, subtitles show here",
+  "@sampleNoteRunning": {
+    "description": "Over sample subtitles, after the first-run guide, while listening."
+  },
+  "sampleNoteIdle": "Sample subtitles · press {keys} to translate",
+  "@sampleNoteIdle": {
+    "description": "Over sample subtitles, while not translating.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌥⇧T"
+      }
+    }
+  },
+  "sampleNoteIdleSubtitles": "Sample subtitles · press {keys} to start",
+  "@sampleNoteIdleSubtitles": {
+    "description": "sampleNoteIdle, while the subtitles show the original only.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌥⇧T"
+      }
+    }
+  },
+  "errUnsupportedLocale": "Speech recognition on this Mac doesn't support the spoken language.",
+  "@errUnsupportedLocale": {
+    "description": "Why translating stopped."
+  },
+  "errAssets": "Couldn't download speech recognition for this language.",
+  "@errAssets": {
+    "description": "Why translating stopped."
+  },
+  "errCapture": "Couldn't hear the system's sound.",
+  "@errCapture": {
+    "description": "Why translating stopped."
+  },
+  "errEngineExited": "The recognition engine quit unexpectedly.",
+  "@errEngineExited": {
+    "description": "Why translating stopped."
+  },
+  "guideTitle": "Welcome to Tomoru",
+  "@guideTitle": {
+    "description": "The first-run guide's title."
+  },
+  "guideWelcomeBody": "Turns what your computer plays into bilingual subtitles.",
+  "@guideWelcomeBody": {
+    "description": "The first-run guide's first page."
+  },
+  "back": "Back",
+  "@back": {
+    "description": "Button of the first-run guide."
+  },
+  "continue": "Continue",
+  "@continue": {
+    "description": "Button of the first-run guide."
+  },
+  "allow": "Allow",
+  "@allow": {
+    "description": "Button of the first-run guide: have the system ask for the permission."
+  },
+  "openSystemSettings": "Open System Settings",
+  "@openSystemSettings": {
+    "description": "Button of the first-run guide; on the home page and menu bar panel, by the error saying the app may not hear the system."
+  },
+  "guidePermissionTitle": "Let Tomoru hear your computer",
+  "@guidePermissionTitle": {
+    "description": "The permission page of the first-run guide."
+  },
+  "accessNoteAsking": "Choose Allow in the window the system shows.",
+  "@accessNoteAsking": {
+    "description": "Under the permission, while the system asks."
+  },
+  "accessNoteDenied": "In System Settings › Privacy & Security › Screen & System Audio Recording, turn on Tomoru under System Audio Recording Only, then reopen Tomoru.",
+  "@accessNoteDenied": {
+    "description": "Under the permission, when it is off. Name the settings as System Settings does in the language."
+  },
+  "systemAudioOnly": "System Audio Recording Only",
+  "@systemAudioOnly": {
+    "description": "The permission's name, as System Settings lists it."
+  },
+  "systemAudioOnlyDescription": "Hears only what your computer plays",
+  "@systemAudioOnlyDescription": {
+    "description": "Under the permission's name."
+  },
+  "asrDownloadFailedNote": "Recognition didn't download; it tries again when translating starts.",
+  "@asrDownloadFailedNote": {
+    "description": "Under Apple's speech recognition, when preparing it failed."
+  },
+  "asrFirstDownload": "The first time, recognition for it downloads in about 20 s. No need to wait.",
+  "@asrFirstDownload": {
+    "description": "Under Apple's speech recognition, while preparing it."
+  },
+  "statusLoadingModel": "Loading the on-device model…",
+  "@statusLoadingModel": {
+    "description": "While the on-device translation model loads, before listening."
+  },
+  "errModelMissing": "The on-device model isn't downloaded. Download it in Settings › Speech & translation.",
+  "@errModelMissing": {
+    "description": "Why translating could not start."
+  },
+  "errLocal": "Couldn't run the on-device translation model.",
+  "@errLocal": {
+    "description": "Why translating stopped."
+  },
+  "errNoEndpoint": "The translation API chosen was deleted.",
+  "@errNoEndpoint": {
+    "description": "Why translating could not start."
+  },
+  "errNoVision": "The API chosen for pictures can't read them.",
+  "@errNoVision": {
+    "description": "Why a picture was not translated: the user's API chosen for pictures was found to read none."
+  },
+  "errProxyInvalid": "The proxy address in Preferences is invalid.",
+  "@errProxyInvalid": {
+    "description": "Why the cloud could not be reached: the proxy address typed in Preferences is no address."
+  },
+  "needsMemory": "Needs {gb} GB of memory",
+  "@needsMemory": {
+    "description": "After a translation model's size, on a Mac: the memory it needs to run.",
+    "placeholders": {
+      "gb": {
+        "type": "int",
+        "example": "16"
+      }
+    }
+  },
+  "needsVram": "Needs {gb} GB of video memory",
+  "@needsVram": {
+    "description": "After a translation model's size, on Windows: the graphics card's memory it needs to run.",
+    "placeholders": {
+      "gb": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "asrNeedsMemory": "Runs on the GPU, needs {gb} GB of memory",
+  "@asrNeedsMemory": {
+    "description": "After a recognition model's size, on a Mac: that it runs on the GPU, and the memory it needs, unlike SenseVoice, which runs on the CPU.",
+    "placeholders": {
+      "gb": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "asrNeedsVram": "Runs on the graphics card, best with {gb} GB of video memory or more",
+  "@asrNeedsVram": {
+    "description": "After a recognition model's size, on Windows: that it runs on the graphics card, and the video memory it wants, unlike SenseVoice, which runs on the CPU.",
+    "placeholders": {
+      "gb": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "guideEnginesLater": "You can change this any time in Settings.",
+  "@guideEnginesLater": {
+    "description": "Under the title of the guide's recognition and translation steps."
+  },
+  "guideMtLater": "Start with the cloud. Or download an on-device model now: it downloads in the background and takes over once it's done.",
+  "@guideMtLater": {
+    "description": "The guide's translation step, under its title: the cloud first; a local model downloads meanwhile without blocking the guide."
+  },
+  "meteredNote": "You're on a metered connection: downloading uses {size} of data.",
+  "@meteredNote": {
+    "description": "Under a model to download, on a metered connection.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "1.2 GB"
+      }
+    }
+  },
+  "offlineNote": "You're offline: the cloud and translation APIs need the internet; on-device models work offline.",
+  "@offlineNote": {
+    "description": "Over the translation engines, while offline."
+  },
+  "downloadResume": "Continue download",
+  "@downloadResume": {
+    "description": "Button that goes on with a download stopped before; how much is in shows beside it."
+  },
+  "downloading": "{done} of {size}",
+  "@downloading": {
+    "description": "Under a download's progress bar.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "example": "400 MB"
+      },
+      "size": {
+        "type": "String",
+        "example": "1.2 GB"
+      }
+    }
+  },
+  "verifying": "Checking the download…",
+  "@verifying": {
+    "description": "While a downloaded model's checksum is checked."
+  },
+  "downloadDamaged": "The download was damaged, and was deleted. Try again.",
+  "@downloadDamaged": {
+    "description": "Under a model whose download was damaged."
+  },
+  "noSpace": "Not enough disk space: {size} is needed.",
+  "@noSpace": {
+    "description": "Under a model that does not fit on the disk.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "1.2 GB"
+      }
+    }
+  },
+  "downloadFailed": "Download failed: {reason}",
+  "@downloadFailed": {
+    "description": "Under a model whose download failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "connection reset"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button."
+  },
+  "delete": "Delete",
+  "@delete": {
+    "description": "Button: deletes a downloaded model, or a translation API."
+  },
+  "edit": "Edit",
+  "@edit": {
+    "description": "Button: edits a translation API."
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Button."
+  },
+  "addEndpoint": "Add a translation API…",
+  "@addEndpoint": {
+    "description": "Button that adds a translation API."
+  },
+  "addEndpointTitle": "Add a translation API",
+  "@addEndpointTitle": {
+    "description": "The title of the dialog that adds a translation API."
+  },
+  "endpointIntro": "Works with OpenAI-compatible APIs, such as DeepSeek or Ollama.",
+  "@endpointIntro": {
+    "description": "Under the title of the dialog that adds or edits a translation API: which APIs work."
+  },
+  "endpointName": "Name",
+  "@endpointName": {
+    "description": "A field of a translation API."
+  },
+  "endpointUrl": "API address",
+  "@endpointUrl": {
+    "description": "A field of a translation API."
+  },
+  "endpointModel": "Model",
+  "@endpointModel": {
+    "description": "A field of a translation API."
+  },
+  "endpointKey": "API key",
+  "@endpointKey": {
+    "description": "A field of a translation API."
+  },
+  "endpointKeyKeep": "Saved; leave empty to keep",
+  "@endpointKeyKeep": {
+    "description": "Placeholder of the API key, when one is kept."
+  },
+  "endpointFormat": "Prompt",
+  "@endpointFormat": {
+    "description": "A field of a translation API: how the model is prompted."
+  },
+  "endpointFormatChat": "Chat model",
+  "@endpointFormatChat": {
+    "description": "A prompt format: for general chat models."
+  },
+  "test": "Test",
+  "@test": {
+    "description": "Button that translates a sample with the API being edited."
+  },
+  "testing": "Testing…",
+  "@testing": {
+    "description": "While the test runs."
+  },
+  "testSucceeded": "Worked · {ms} ms",
+  "@testSucceeded": {
+    "description": "The test translated the sample, in so many milliseconds. Its translation shows under it.",
+    "placeholders": {
+      "ms": {
+        "type": "String",
+        "example": "812"
+      }
+    }
+  },
+  "readsPictures": "Reads pictures",
+  "@readsPictures": {
+    "description": "Under a translation API's test result: a picture sent with the sample was translated, so it can translate pictures."
+  },
+  "readsNoPictures": "Can't read pictures",
+  "@readsNoPictures": {
+    "description": "Under a translation API's test result: the API refused a picture sent with the sample, so it is not offered for pictures."
+  },
+  "testFailed": "Failed · {ms} ms",
+  "@testFailed": {
+    "description": "The test failed, after so many milliseconds. Why shows under it.",
+    "placeholders": {
+      "ms": {
+        "type": "String",
+        "example": "812"
+      }
+    }
+  },
+  "testNoTranslation": "No translation returned.",
+  "@testNoTranslation": {
+    "description": "Why a test failed: the response had no translation in it."
+  },
+  "testOnlyThinking": "The model only returned its reasoning process. Use a standard non-reasoning chat model instead.",
+  "@testOnlyThinking": {
+    "description": "Why a test failed: a reasoning model spent its answer thinking."
+  },
+  "checkForUpdates": "Check for updates…",
+  "@checkForUpdates": {
+    "description": "Button in About."
+  },
+  "endpointDeleted": "Deleted {name}",
+  "@endpointDeleted": {
+    "description": "A toast after deleting a translation API, beside an Undo button.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "endpointDeletedInUse": "Deleted {name}. Choose how to translate.",
+  "@endpointDeletedInUse": {
+    "description": "A toast after deleting the translation API in use, beside an Undo button: translating stops until another is chosen.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "endpointSaved": "Saved {name}",
+  "@endpointSaved": {
+    "description": "A toast after saving a translation API.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "undo": "Undo",
+  "@undo": {
+    "description": "The button of a toast that takes back what was just done."
+  },
+  "modelDeleted": "Deleted {name}",
+  "@modelDeleted": {
+    "description": "A toast after deleting a local translation model.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Index-Translate 2B"
+      }
+    }
+  },
+  "storageTitle": "Storage",
+  "@storageTitle": {
+    "description": "On the Speech & Translation page: the title of the group holding the model folder."
+  },
+  "modelsFolder": "Model folder",
+  "@modelsFolder": {
+    "description": "On the Speech & Translation page: the title of the row saying where the local models are kept."
+  },
+  "modelsFolderChange": "Change…",
+  "@modelsFolderChange": {
+    "description": "Button: choose another folder for the local models, which move there."
+  },
+  "modelsMoving": "Moving the models… {done} of {size}",
+  "@modelsMoving": {
+    "description": "Under the progress bar while the local models move to another folder.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "example": "1.2 GB"
+      },
+      "size": {
+        "type": "String",
+        "example": "6.4 GB"
+      }
+    }
+  },
+  "modelsMoved": "Models moved",
+  "@modelsMoved": {
+    "description": "A toast once the local models are in the folder chosen."
+  },
+  "modelsMoveFailed": "Couldn't move the models: {reason}",
+  "@modelsMoveFailed": {
+    "description": "Why the local models could not be moved; they stay where they were.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "errModelsMoving": "The on-device models are being moved. Try again when it's done.",
+  "@errModelsMoving": {
+    "description": "Why translating could not start."
+  },
+  "errModelBusy": "Another on-device model is translating the subtitles, and one runs at a time.",
+  "@errModelBusy": {
+    "description": "The picture's card, when its on-device model can't run: the subtitles are being translated by another on-device model."
+  },
+  "reopenApp": "Reopen Tomoru",
+  "@reopenApp": {
+    "description": "Guide, permission step: quits and opens the app again, which a permission turned on in System Settings needs."
+  },
+  "guideTryTitle": "Try it now",
+  "@guideTryTitle": {
+    "description": "Guide, the step where the user tries translating for real."
+  },
+  "guideTryBody": "Play a video in {language}, or have Tomoru say a few sample sentences.",
+  "guideTryVideo": "Play a video in {language}.",
+  "@guideTryBody": {
+    "description": "Guide, try step: under the title. language is the spoken language's name.",
+    "placeholders": {
+      "language": {
+        "type": "String",
+        "example": "Japanese"
+      }
+    }
+  },
+  "@guideTryVideo": {
+    "description": "Guide, try step: under the title, in place of guideTryBody when there are no sample sentences in the spoken language. language is its name.",
+    "placeholders": {
+      "language": {
+        "type": "String",
+        "example": "Thai"
+      }
+    }
+  },
+  "playSample": "Play a sample",
+  "@playSample": {
+    "description": "Guide, try step: a button that has the system's voice say sample sentences aloud, to be translated."
+  },
+  "stopSample": "Stop",
+  "@stopSample": {
+    "description": "Guide, try step: the button stopping the sample being said."
+  },
+  "tryHearing": "Receiving sound from your Mac",
+  "@tryHearing": {
+    "description": "Guide, try step: the first check, that the app hears the computer's sound."
+  },
+  "tryHearingWait": "Play something with someone speaking",
+  "@tryHearingWait": {
+    "description": "Guide, try step: under the first check, until speech is heard."
+  },
+  "tryRecognizing": "Recognizing {language}",
+  "@tryRecognizing": {
+    "description": "Guide, try step: the second check, that speech is recognized.",
+    "placeholders": {
+      "language": {
+        "type": "String",
+        "example": "Japanese"
+      }
+    }
+  },
+  "tryRecognizingWait": "Waiting for speech in {language}",
+  "@tryRecognizingWait": {
+    "description": "Guide, try step: under the second check, until text comes.",
+    "placeholders": {
+      "language": {
+        "type": "String",
+        "example": "Japanese"
+      }
+    }
+  },
+  "anyLanguage": "any language",
+  "@anyLanguage": {
+    "description": "Guide, try step: what fills {language} in its sentences (Play a video in {language}; Recognizing {language}) when the spoken language is Auto-detect."
+  },
+  "tryTranslating": "Translating into {language}",
+  "@tryTranslating": {
+    "description": "Guide, try step: the third check, that the text is translated.",
+    "placeholders": {
+      "language": {
+        "type": "String",
+        "example": "Chinese"
+      }
+    }
+  },
+  "tryTranslatingWith": "With {engine}",
+  "@tryTranslatingWith": {
+    "description": "Guide, try step: under the third check, the translation engine.",
+    "placeholders": {
+      "engine": {
+        "type": "String",
+        "example": "Index-Translate Cloud"
+      }
+    }
+  },
+  "trySuccess": "All set!",
+  "@trySuccess": {
+    "description": "Guide, try step: once all three checks pass."
+  },
+  "tryListening": "Listening…",
+  "@tryListening": {
+    "description": "Guide, try step: in the preview, while nothing has been said yet."
+  },
+  "skip": "Skip",
+  "@skip": {
+    "description": "Guide: goes on without finishing the step."
+  },
+  "guideReadyTitle": "You're all set",
+  "@guideReadyTitle": {
+    "description": "Guide, the last step."
+  },
+  "guideReadyMenuBar": "Click Tomoru's icon in the menu bar to change languages, what to hear, and settings.",
+  "@guideReadyMenuBar": {
+    "description": "Guide, last step: where the app is."
+  },
+  "guideReadySubtitles": "Drag the subtitles where you like. Locked, clicks go through them.",
+  "@guideReadySubtitles": {
+    "description": "Guide, last step: moving and locking the subtitles."
+  },
+  "done": "Done",
+  "@done": {
+    "description": "Guide, last step: closes the guide."
+  },
+  "retry": "Try again",
+  "@retry": {
+    "description": "Guide's try step, home page and menu bar panel: starts translating again after it failed."
+  },
+  "modelReadyInUse": "{name} is downloaded and now in use",
+  "@modelReadyInUse": {
+    "description": "A toast once a model chosen before it downloaded has come in and is used.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Index-Translate 9B"
+      }
+    }
+  },
+  "modelRunsOnCpu": "Runs on the CPU, no GPU needed.",
+  "@modelRunsOnCpu": {
+    "description": "Under a model to download that runs on the CPU, as SenseVoice: that it needs no GPU."
+  },
+  "errAsrModelMissing": "The speech recognition model isn't downloaded. Download it in Settings › Speech & translation.",
+  "@errAsrModelMissing": {
+    "description": "Where the subtitles show, when translating can't start: the recognition model chosen isn't downloaded."
+  },
+  "errAsrLocal": "Couldn't run the on-device speech recognition model.",
+  "@errAsrLocal": {
+    "description": "Where the subtitles show, when the recognition model chosen to run on the device fails to start."
+  },
+  "engineQwenAsr": "Qwen ASR (Alibaba Cloud)",
+  "@engineQwenAsr": {
+    "description": "The name of the cloud speech recognition: Qwen ASR on Alibaba Cloud Model Studio."
+  },
+  "engineQwenAsrDescription": "Billed by the length of the audio sent; nothing is sent while nothing plays.",
+  "@engineQwenAsrDescription": {
+    "description": "Under the cloud speech recognition: what it sends where, and what it costs."
+  },
+  "engineOpenAi": "OpenAI-compatible",
+  "@engineOpenAi": {
+    "description": "The name of the speech recognition that talks OpenAI's speech API: OpenAI's own or a compatible server's."
+  },
+  "engineOpenAiDescription": "OpenAI, or a server of your own with its speech API, such as llama.cpp or vLLM. OpenAI bills by the length of the speech sent.",
+  "@engineOpenAiDescription": {
+    "description": "Under the OpenAI-compatible speech recognition: that OpenAI and servers of the user's own with its speech API work, and what OpenAI costs."
+  },
+  "asrCloudIntro": "Create an API key in the Alibaba Cloud Model Studio console.",
+  "@asrCloudIntro": {
+    "description": "Under the API key field of Qwen ASR on Alibaba Cloud: where to get one, asrCloudConsole linking there."
+  },
+  "asrOpenAiIntro": "Create an API key on the OpenAI platform, or use a compatible service's. A server of your own without a key needs none.",
+  "@asrOpenAiIntro": {
+    "description": "Under the API key field of OpenAI-compatible recognition: where to get one, asrOpenAiPlatform linking there, and that a server of the user's own without a key takes none."
+  },
+  "asrCloudHost": "Address",
+  "@asrCloudHost": {
+    "description": "A field's name: the domain of the cloud recognition service."
+  },
+  "asrCloudHostDescription": "Empty for Beijing; dashscope-intl.aliyuncs.com for Singapore, or your workspace's domain.",
+  "@asrCloudHostDescription": {
+    "description": "Under the address field of the cloud recognition dialog."
+  },
+  "asrOpenAiHostDescription": "Empty for OpenAI; for a compatible service, the base URL of its API.",
+  "@asrOpenAiHostDescription": {
+    "description": "Under the address field of the dialog setting up OpenAI's speech recognition."
+  },
+  "asrOpenAiModelDescription": "Empty for OpenAI's live transcription. Another model streams if the service has live transcription; if not, Tomoru uses the transcription API and sends what is being said again every half second to show text early, which costs several times as much on a service billed by use.",
+  "@asrOpenAiModelDescription": {
+    "description": "Under the model field of the dialog setting up OpenAI-compatible recognition: empty is OpenAI's live transcription; another model streams where the service can, and otherwise is recognized again every half second, costing more on a billed service."
+  },
+  "asrOpenAiRedecodes": "No live transcription here: Tomoru recognizes each sentence several times while it is said, which costs several times as much on a service billed by use.",
+  "@asrOpenAiRedecodes": {
+    "description": "Under a successful test of OpenAI-compatible recognition, when the service has no live transcription: what Tomoru does instead, and that it costs more on a billed service."
+  },
+  "errAsrCloudKey": "Cloud recognition has no API key. Set it up in Settings › Speech & translation.",
+  "@errAsrCloudKey": {
+    "description": "Where the subtitles show, when translating can't start: the cloud recognition chosen has no API key."
+  },
+  "errAsrCloudAuth": "Model Studio refused the API key. Check it in Settings › Speech & translation.",
+  "@errAsrCloudAuth": {
+    "description": "Where the subtitles show, and in the cloud recognition dialog's test: the service refused the API key."
+  },
+  "errAsrApiAuth": "The recognition service refused the API key. Check it in Settings › Speech & translation.",
+  "@errAsrApiAuth": {
+    "description": "Where the subtitles show, and in the cloud recognition dialog's test: OpenAI's service, or a compatible one, refused the API key."
+  },
+  "errAsrBehind": "Speech recognition couldn't keep up with what's playing. Choose a lighter model in Settings › Speech & translation, or check the network.",
+  "@errAsrBehind": {
+    "description": "Why translating stopped: on-device recognition, or a transcription API, decoded slower than the audio played until about 25 seconds piled up (a model too heavy for the computer, a hung model server, or a slow network); or a minute of audio waited to be sent to the cloud's recognition."
+  },
+  "errAsrCloud": "Cloud recognition stopped: {reason}",
+  "@errAsrCloud": {
+    "description": "Where the subtitles show, when the cloud recognition failed.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "connection reset"
+      }
+    }
+  },
+  "tabScenes": "Scenes",
+  "@tabScenes": {
+    "description": "A tab of the settings: the translation scenes, what the user watches, each with its own languages and names."
+  },
+  "scene": "Scene",
+  "@scene": {
+    "description": "Label of the menu that chooses the translation scene in use."
+  },
+  "sceneGeneral": "General",
+  "@sceneGeneral": {
+    "description": "The translation scene used when the user chose none."
+  },
+  "newScene": "New scene",
+  "@newScene": {
+    "description": "Button that adds a translation scene; also the new scene's name until the user names it."
+  },
+  "noScenes": "No scenes of your own yet. Make one for a show, game or meeting you watch often, with its own languages and names.",
+  "@noScenes": {
+    "description": "Under the scenes' list while it has only the general scene: what a scene is for. The New Scene button is in the page's header."
+  },
+  "sceneName": "Name",
+  "@sceneName": {
+    "description": "Label of a translation scene's name."
+  },
+  "sceneAbout": "Background",
+  "@sceneAbout": {
+    "description": "Label of a translation scene's description: what the user watches in it."
+  },
+  "sceneAboutPlaceholder": "e.g. The Apothecary Diaries, with Maomao and Jinshi",
+  "@sceneAboutPlaceholder": {
+    "description": "Placeholder of a translation scene's description."
+  },
+  "useScene": "Use this scene",
+  "@useScene": {
+    "description": "Button that makes the translation scene being edited the one in use."
+  },
+  "sceneInUse": "In use",
+  "@sceneInUse": {
+    "description": "Beside a translation scene being edited, when it is the one in use."
+  },
+  "deletedItem": "Deleted {name}",
+  "@deletedItem": {
+    "description": "A toast after deleting a translation scene or a name, beside an Undo button.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "FF7"
+      }
+    }
+  },
+  "glossary": "Names",
+  "@glossary": {
+    "description": "Heading of a translation scene's glossary: names, how they are written in the language heard, and how to translate them."
+  },
+  "termSrc": "As written",
+  "@termSrc": {
+    "description": "Field of a name in a scene's glossary: how it is written in the language heard."
+  },
+  "termTgt": "Translation",
+  "@termTgt": {
+    "description": "Field of a name in a scene's glossary: its translation."
+  },
+  "termHeard": "Misheard as",
+  "@termHeard": {
+    "description": "Field of a name in a scene's glossary: how speech recognition writes it wrong, comma-separated, optional."
+  },
+  "addTerm": "Add",
+  "@addTerm": {
+    "description": "Button that adds the name typed to a scene's glossary."
+  },
+  "noTermsLearn": "No names yet. Learn them from this scene's history: the names that keep being misheard.",
+  "@noTermsLearn": {
+    "description": "In a scene's glossary while it has none, and the scene has sessions kept: the Learn from History button is above."
+  },
+  "noTermsYet": "No names yet. Add one by hand; once this scene has history, you can learn them from it too.",
+  "@noTermsYet": {
+    "description": "In a scene's glossary while it has none, and the scene has no sessions kept to learn from."
+  },
+  "tabHistory": "History",
+  "@tabHistory": {
+    "description": "A tab of the settings: the subtitles kept on this Mac, when the user asks."
+  },
+  "keepHistory": "Keep subtitles",
+  "@keepHistory": {
+    "description": "Switch that keeps the subtitles of each session on this Mac."
+  },
+  "historyOff": "Subtitles aren't being kept. Turn it on to keep what's translated, on this computer only.",
+  "@historyOff": {
+    "description": "The history's list while it has none and the subtitles aren't kept."
+  },
+  "noHistory": "Play a video or some audio, and the subtitles translated will show here.",
+  "@noHistory": {
+    "description": "The history's list while it has none and the subtitles are kept: what to do for some to be."
+  },
+  "historySceneEmpty": "No subtitles kept for this scene yet",
+  "@historySceneEmpty": {
+    "description": "The history's list, filtered to a scene that has no sessions kept while others have."
+  },
+  "allScenes": "All scenes",
+  "@allScenes": {
+    "description": "The history's filter that shows the sessions of every scene."
+  },
+  "historyLines": "{n, plural, one {# line} other {# lines}}",
+  "@historyLines": {
+    "description": "How many lines a session kept has.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "deleteAll": "Delete all",
+  "@deleteAll": {
+    "description": "Button that deletes all the sessions listed."
+  },
+  "deletedSessions": "{n, plural, one {Deleted # session} other {Deleted # sessions}}",
+  "@deletedSessions": {
+    "description": "A toast after deleting sessions kept, beside an Undo button.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "deletedScene": "Deleted scene",
+  "@deletedScene": {
+    "description": "Where a session kept names its scene, when the scene was deleted since."
+  },
+  "learnNames": "Learn names",
+  "@learnNames": {
+    "description": "Button, and the title of its dialog, that has a chat model find the names subtitles kept got wrong, to add to a scene."
+  },
+  "learnEndpoint": "API",
+  "@learnEndpoint": {
+    "description": "Label of the menu choosing the chat model's API that learns names."
+  },
+  "learnSends": "The text of these subtitles is sent to {name}.",
+  "@learnSends": {
+    "description": "Under the menu choosing the API that learns names: what it is sent.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "learnNoEndpoint": "Learning names requires your own chat API (OpenAI-compatible, such as DeepSeek or Ollama). Add one first.",
+  "@learnNoEndpoint": {
+    "description": "In the dialog that learns names, when the user has no API of a chat model."
+  },
+  "learnStart": "Start",
+  "@learnStart": {
+    "description": "Button that starts learning names."
+  },
+  "learnProgress": "Checking… {done} of {total}",
+  "@learnProgress": {
+    "description": "While names are learned: the parts of the subtitles checked, of all.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "learnNone": "No names to correct were found.",
+  "@learnNone": {
+    "description": "When learning names found none."
+  },
+  "learnFailed": "{n, plural, one {# part could not be checked} other {# parts could not be checked}}: {why}",
+  "@learnFailed": {
+    "description": "When the chat model did not answer about some parts of the subtitles, and why the last did not.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "2"
+      },
+      "why": {
+        "type": "String",
+        "example": "401 Unauthorized"
+      }
+    }
+  },
+  "learnAddTo": "Add to",
+  "@learnAddTo": {
+    "description": "Label of the menu choosing the scene the names learned go to."
+  },
+  "learnTook": "{n, plural, one {Added # name to {scene}} other {Added # names to {scene}}}",
+  "@learnTook": {
+    "description": "After the names learned were added to a scene; also a toast beside Undo.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "5"
+      },
+      "scene": {
+        "type": "String",
+        "example": "FF7"
+      }
+    }
+  },
+  "retranslate": "Retranslate with these names",
+  "@retranslate": {
+    "description": "Button that translates the subtitles kept again, with the scene's names."
+  },
+  "retranslating": "Retranslating… {done} of {total}",
+  "@retranslating": {
+    "description": "While the subtitles kept are translated again: lines done, of all.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "12"
+      },
+      "total": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "retranslated": "{n, plural, one {Retranslated # line} other {Retranslated # lines}}",
+  "@retranslated": {
+    "description": "When the subtitles kept were translated again.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "tabHome": "Home",
+  "@tabHome": {
+    "description": "The settings window's first page, in its sidebar."
+  },
+  "homeTranslating": "Translating",
+  "@homeTranslating": {
+    "description": "The home page's title while translating."
+  },
+  "homeSubtitling": "Showing subtitles",
+  "@homeSubtitling": {
+    "description": "The title while the subtitles show the original only, in place of homeTranslating."
+  },
+  "homeIdle": "Not translating",
+  "@homeIdle": {
+    "description": "The home page's title while not translating."
+  },
+  "homeSubtitlesOff": "Subtitles off",
+  "@homeSubtitlesOff": {
+    "description": "The title while not running and the subtitles show the original only, in place of homeIdle."
+  },
+  "homeStats": "Numbers",
+  "@homeStats": {
+    "description": "Assistive technology's name of the home page's numbers."
+  },
+  "statRunning": "Listening for",
+  "@statRunning": {
+    "description": "Elapsed listening time of the current session, including silence. Used on the home page and compact panel."
+  },
+  "statToday": "Listened today",
+  "@statToday": {
+    "description": "Listening time accumulated today, including silence. Shown while stopped."
+  },
+  "statLines": "Translated",
+  "@statLines": {
+    "description": "A number of the home page: the sentences translated."
+  },
+  "statHeard": "Heard",
+  "@statHeard": {
+    "description": "A number of the home page, in place of statLines while the subtitles show the original only: the sentences heard."
+  },
+  "unitLines": "lines",
+  "@unitLines": {
+    "description": "The unit after the number of sentences translated."
+  },
+  "statSpeech": "Speech time",
+  "@statSpeech": {
+    "description": "Duration of the segments detected as speech."
+  },
+  "unitMinutes": "min",
+  "@unitMinutes": {
+    "description": "The unit after a number of minutes."
+  },
+  "statChars": "Translated text",
+  "@statChars": {
+    "description": "A number of the home page: how long the translations were."
+  },
+  "unitChars": "chars",
+  "@unitChars": {
+    "description": "The unit after the number of characters translated."
+  },
+  "manageScenes": "Manage scenes",
+  "@manageScenes": {
+    "description": "Icon button of the home page's card of scenes."
+  },
+  "homeRecent": "Recent",
+  "@homeRecent": {
+    "description": "The home page's card of the subtitles kept last."
+  },
+  "allRecords": "All records",
+  "@allRecords": {
+    "description": "Icon button of the home page's card of records."
+  },
+  "schemeCustom": "Custom",
+  "@schemeCustom": {
+    "description": "The last color scheme's swatch: colors of one's own, chosen below it."
+  },
+  "styleLook": "Look",
+  "@styleLook": {
+    "description": "A card of the subtitle style page: the background, edges, alignment and font."
+  },
+  "styleText": "Text",
+  "@styleText": {
+    "description": "A card of the subtitle style page: sizes and colors."
+  },
+  "styleShow": "Showing and hiding",
+  "@styleShow": {
+    "description": "A card of the subtitle style page: what shows, and when."
+  },
+  "addApi": "Add API",
+  "@addApi": {
+    "description": "The last tile of the cloud translation: add an API of one's own."
+  },
+  "useEngine": "Use {name}",
+  "@useEngine": {
+    "description": "For assistive technology: the radio button beside an engine in the list, which uses it.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Qwen3-ASR"
+      }
+    }
+  },
+  "use": "Use",
+  "@use": {
+    "description": "The button of the toast saying a model downloaded: uses it."
+  },
+  "sizeDownloading": "{size} downloading",
+  "@sizeDownloading": {
+    "description": "Under an engine in the list: one of its sizes is downloading.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "9B"
+      }
+    }
+  },
+  "doesntHear": "Doesn't hear {lang}",
+  "@doesntHear": {
+    "description": "Under a recognition engine in the list, in red: it does not recognize the spoken language.",
+    "placeholders": {
+      "lang": {
+        "type": "String",
+        "example": "French"
+      }
+    }
+  },
+  "autoDetect": "Auto-detect",
+  "@autoDetect": {
+    "description": "A choice of the spoken language, first in its menus: the recognition tells which language it hears, sentence by sentence, for videos and streams that change language."
+  },
+  "doesntHearSwitch": "Doesn't hear {lang}. Using it changes the spoken language to {then}.",
+  "@doesntHearSwitch": {
+    "description": "In a recognition engine's detail, when it does not recognize the spoken language: what using it changes.",
+    "placeholders": {
+      "lang": {
+        "type": "String",
+        "example": "French"
+      },
+      "then": {
+        "type": "String",
+        "example": "English"
+      }
+    }
+  },
+  "cantDetect": "Can't detect the language",
+  "@cantDetect": {
+    "description": "Under a recognition engine in the list, in red, when the spoken language is Auto-detect: it must be told the language."
+  },
+  "cantDetectSwitch": "Can't detect the language. Using it changes the spoken language to {then}.",
+  "@cantDetectSwitch": {
+    "description": "In a recognition engine's detail, when the spoken language is Auto-detect and it cannot detect it: what using it changes.",
+    "placeholders": {
+      "then": {
+        "type": "String",
+        "example": "English"
+      }
+    }
+  },
+  "needsKey": "Add an API key to use it",
+  "@needsKey": {
+    "description": "Under a cloud recognition service in the list, before it is set up."
+  },
+  "needsKeyOrServer": "Add an API key or your own server to use it",
+  "@needsKeyOrServer": {
+    "description": "Under the OpenAI-compatible service in the list, before it is set up: it takes an API key, or the address of a server of the user's own that needs none."
+  },
+  "notDownloaded": "Not downloaded · {size}",
+  "@notDownloaded": {
+    "description": "Under a model of one size in the list, before it is downloaded: its size.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "228 MB"
+      }
+    }
+  },
+  "sizesNotDownloaded": "{n} sizes · not downloaded",
+  "@sizesNotDownloaded": {
+    "description": "Under a model of a few sizes in the list, none downloaded.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "sizesDownloaded": "{n} sizes · {sizes} downloaded",
+  "@sizesDownloaded": {
+    "description": "Under a model of a few sizes in the list, not in use: the sizes downloaded.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "2"
+      },
+      "sizes": {
+        "type": "String",
+        "example": "2B, 9B"
+      }
+    }
+  },
+  "listSeparator": ", ",
+  "@listSeparator": {
+    "description": "Between the items of a list in a line: the sizes downloaded, the languages a recognizer hears."
+  },
+  "keySaved": "key saved",
+  "@keySaved": {
+    "description": "The end of a cloud recognition service's line once set up, after its model and address."
+  },
+  "modelSizes": "Size",
+  "@modelSizes": {
+    "description": "Heading of a model's sizes, in its detail."
+  },
+  "service": "Service",
+  "@service": {
+    "description": "Heading of a cloud service's row, in its detail."
+  },
+  "supportedLanguages": "Supported languages",
+  "@supportedLanguages": {
+    "description": "Heading of the languages a recognition engine hears, in its detail."
+  },
+  "downloaded": "Downloaded",
+  "@downloaded": {
+    "description": "A tag beside a size of a model that is downloaded."
+  },
+  "tooLarge": "Needs {need} GB of memory; this computer has {has} GB",
+  "@tooLarge": {
+    "description": "Under a size of a model this computer can't run, in red: the memory it needs, and what the computer has.",
+    "placeholders": {
+      "need": {
+        "type": "int",
+        "example": "16"
+      },
+      "has": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "tooLargeGpu": "Needs {need} GB of video memory; this computer has {has} GB",
+  "@tooLargeGpu": {
+    "description": "Under a size of a model this computer's graphics card can't run, in red: the video memory it needs, and what the card has.",
+    "placeholders": {
+      "need": {
+        "type": "int",
+        "example": "8"
+      },
+      "has": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "modelDownloaded": "{name} downloaded",
+  "@modelDownloaded": {
+    "description": "A toast once a model has downloaded, beside a button that uses it.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Qwen3-ASR 1.7B"
+      }
+    }
+  },
+  "downloadModel": "Download",
+  "@downloadModel": {
+    "description": "Button beside a model to download, whose size its tag says."
+  },
+  "appearance": "Appearance",
+  "@appearance": {
+    "description": "A setting of Preferences: light, dark, or as the system is."
+  },
+  "appearanceLight": "Light",
+  "@appearanceLight": {
+    "description": "An appearance: light."
+  },
+  "appearanceDark": "Dark",
+  "@appearanceDark": {
+    "description": "An appearance: dark."
+  },
+  "prefsLook": "Appearance & language",
+  "@prefsLook": {
+    "description": "A card of Preferences: the appearance and the language the app shows."
+  },
+  "prefsStart": "Startup & shortcut",
+  "@prefsStart": {
+    "description": "A card of Preferences: what happens at launch, and the shortcut."
+  },
+  "appearanceSystem": "Auto",
+  "@appearanceSystem": {
+    "description": "An appearance: light or dark as the system is."
+  },
+  "moveSubtitles": "Move subtitles",
+  "@moveSubtitles": {
+    "description": "Menu bar panel, an icon's tooltip: shows the subtitle area's frame, to move it even while no subtitles show; unlocks them first."
+  },
+  "lockSubtitles": "Lock subtitles",
+  "@lockSubtitles": {
+    "description": "Menu bar panel, the open lock's tooltip: locks the subtitles where they are, so clicks pass through them."
+  },
+  "unlockSubtitles": "Unlock subtitles",
+  "@unlockSubtitles": {
+    "description": "Menu bar panel, the shut lock's tooltip while the subtitles are locked: unlocks them, to hover and move them again."
+  },
+  "translateScreen": "Screenshot",
+  "@translateScreen": {
+    "description": "Menu bar panel, an icon's tooltip, followed by its shortcut: has the user select a part of the screen, and translates it; the picture on the clipboard when the app may not capture the screen. Also in the menu bar icon's menu."
+  },
+  "openTomoru": "Open Settings",
+  "@openTomoru": {
+    "description": "Menu bar panel, an icon's tooltip: opens the app's window. Also in the menu bar icon's menu."
+  },
+  "termCount": "{n, plural, one {# name} other {# names}}",
+  "@termCount": {
+    "description": "How many names a scene's glossary has.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "sceneAboutHint": "Sent with each line to translate (not to the on-device 2B model), and used when learning names",
+  "@sceneAboutHint": {
+    "description": "Beside a scene's description: what uses it."
+  },
+  "sceneLangs": "Languages",
+  "@sceneLangs": {
+    "description": "A scene's languages, spoken and translated into."
+  },
+  "sceneEngines": "Speech & translation",
+  "@sceneEngines": {
+    "description": "A scene's own speech recognition and translation, chosen apart from the defaults."
+  },
+  "sceneEngineDefault": "Default ({name})",
+  "@sceneEngineDefault": {
+    "description": "First choice of a scene's recognition or translation picker: use the one chosen in Speech & translation, named in the brackets.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Index-Translate 35B"
+      }
+    }
+  },
+  "sceneEngineUnavailable": "{name} can't be used now, so the default is used.",
+  "@sceneEngineUnavailable": {
+    "description": "Under a scene's recognition or translation picker, when the one it chose was deleted or can't run.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Index-Translate 35B"
+      }
+    }
+  },
+  "learnFromRecords": "Learn from History",
+  "@learnFromRecords": {
+    "description": "Button of a scene: learns names from its sessions kept."
+  },
+  "deleteScene": "Delete scene",
+  "@deleteScene": {
+    "description": "Menu item of a scene."
+  },
+  "moreActions": "More",
+  "@moreActions": {
+    "description": "Button opening a menu of more actions."
+  },
+  "newTerm": "Add a name",
+  "@newTerm": {
+    "description": "Button adding a row to a scene's glossary."
+  },
+  "termHeardHint": "Optional, e.g. Infia, Medeo",
+  "@termHeardHint": {
+    "description": "Placeholder of the ways a name was misheard."
+  },
+  "termHeardSep": ", ",
+  "@termHeardSep": {
+    "description": "What separates the ways a name was misheard, as shown."
+  },
+  "termLearned": "Learned",
+  "@termLearned": {
+    "description": "Tooltip of a name learned from the history, not added by hand."
+  },
+  "dayToday": "Today",
+  "@dayToday": {
+    "description": "A day of the history's list."
+  },
+  "dayYesterday": "Yesterday",
+  "@dayYesterday": {
+    "description": "A day of the history's list."
+  },
+  "deleteRecord": "Delete this session",
+  "@deleteRecord": {
+    "description": "Button of a session kept."
+  },
+  "termFixed": "Heard as “{heard}”, corrected by the names",
+  "@termFixed": {
+    "description": "Under a line kept: recognition heard a name wrong, and the glossary corrected it.",
+    "placeholders": {
+      "heard": {
+        "type": "String",
+        "example": "刘北"
+      }
+    }
+  },
+  "recordSource": "From {app}",
+  "@recordSource": {
+    "description": "What a session kept heard: an app.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Safari"
+      }
+    }
+  },
+  "exportRecord": "Export",
+  "@exportRecord": {
+    "description": "Button of a session kept: opens a menu of the ways to export it."
+  },
+  "exportText": "Text (.txt)",
+  "@exportText": {
+    "description": "Export menu: the session as text, each line's time, words and translation."
+  },
+  "exportSubtitles": "Subtitles (.srt)",
+  "@exportSubtitles": {
+    "description": "Export menu: the session as an SRT subtitle file, timed from its start."
+  },
+  "exportTextType": "Text",
+  "@exportTextType": {
+    "description": "Save dialog: the file type of a session exported as text, which the system shows with its extension."
+  },
+  "exportSubtitlesType": "Subtitles",
+  "@exportSubtitlesType": {
+    "description": "Save dialog: the file type of a session exported as SRT subtitles, which the system shows with its extension."
+  },
+  "copyAll": "Copy all",
+  "@copyAll": {
+    "description": "Export menu: copies the session as text."
+  },
+  "exported": "Exported",
+  "@exported": {
+    "description": "Toast once a session is saved to a file."
+  },
+  "exportFailed": "Couldn't export: {error}",
+  "@exportFailed": {
+    "description": "Toast when saving an exported session fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "orderLabel": "On top",
+  "@orderLabel": {
+    "description": "A setting of the subtitles' text: which line is on top."
+  },
+  "orderSrcFirst": "Original",
+  "@orderSrcFirst": {
+    "description": "The original above its translation."
+  },
+  "orderTgtFirst": "Translation",
+  "@orderTgtFirst": {
+    "description": "The translation above the original."
+  },
+  "askDeleteModel": "Delete {name}?",
+  "@askDeleteModel": {
+    "description": "Asks before deleting a local model.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Index-Translate 2B"
+      }
+    }
+  },
+  "askDeleteModelDetail": "To use it again, it downloads again ({size}).",
+  "@askDeleteModelDetail": {
+    "description": "Under askDeleteModel: deleting a model can't be undone.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "1.6 GB"
+      }
+    }
+  },
+  "askDeleteModelInUse": "It's in use now, and {name} takes over. To use it again, it downloads again ({size}).",
+  "@askDeleteModelInUse": {
+    "description": "Under askDeleteModel, for a model in use: what takes over from it, and that deleting it can't be undone.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Index-Translate"
+      },
+      "size": {
+        "type": "String",
+        "example": "1.6 GB"
+      }
+    }
+  },
+  "askDeleteModelLast": "It's in use now, and nothing else recognizes speech until you set one up. To use it again, it downloads again ({size}).",
+  "@askDeleteModelLast": {
+    "description": "Under askDeleteModel, for the recognition model in use when nothing else can recognize: that subtitles stop, and that deleting it can't be undone.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "1.6 GB"
+      }
+    }
+  },
+  "askDeleteLegacyModel": "It can't be downloaded again.",
+  "@askDeleteLegacyModel": {
+    "description": "Under askDeleteModel, for a model no longer offered for download (an older one kept because it was downloaded before): once deleted it is gone for good."
+  },
+  "askDeleteLegacyModelInUse": "It's in use now, and {name} takes over. It can't be downloaded again.",
+  "@askDeleteLegacyModelInUse": {
+    "description": "Under askDeleteModel, for a model in use that is no longer offered for download: what takes over from it, and that once deleted it is gone for good.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Index-Translate"
+      }
+    }
+  },
+  "askDiscard": "Discard your changes?",
+  "@askDiscard": {
+    "description": "Asks, in a dialog's buttons' place, before closing it with changes not saved."
+  },
+  "keepEditing": "Keep editing",
+  "@keepEditing": {
+    "description": "Button beside askDiscard: goes back to the dialog."
+  },
+  "discard": "Discard",
+  "@discard": {
+    "description": "Red button beside askDiscard: closes the dialog without saving."
+  },
+  "imageTitle": "Picture translation",
+  "@imageTitle": {
+    "description": "The title of the card that shows a picture's translation, and of the group in Speech & Translation that sets up translating pictures."
+  },
+  "close": "Close",
+  "@close": {
+    "description": "Button that closes a card."
+  },
+  "imageTranslating": "Translating…",
+  "@imageTranslating": {
+    "description": "The picture's card and the selection's lookup window, until the translation comes."
+  },
+  "imageNoText": "No translation came back: the picture may have no text.",
+  "@imageNoText": {
+    "description": "The picture's card, when the model sent no translation."
+  },
+  "imageFailed": "Couldn't translate this picture. Try again in a moment.",
+  "@imageFailed": {
+    "description": "The picture's card, when translating it failed; the error is under it."
+  },
+  "imageNote": "Powered by Index-Translate, in the cloud",
+  "@imageNote": {
+    "description": "The picture's card, at its foot: what translates the picture. \"Index-Translate\" is a link to its page."
+  },
+  "imageNoteLocal": "Powered by Index-Translate, on this computer",
+  "@imageNoteLocal": {
+    "description": "The picture's card, at its foot, when a local model translates it. \"Index-Translate\" is a link to its page."
+  },
+  "imageNoteEndpoint": "Translated by {name}",
+  "@imageNoteEndpoint": {
+    "description": "The picture's card, at its foot, when a translation API the user added translates it.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "imageEndpointFailed": "{name} couldn't translate this picture. It may not read pictures.",
+  "@imageEndpointFailed": {
+    "description": "The picture's card, when the user's translation API failed to translate it: it may not read pictures, and no other engine is asked. The API's error is under it.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "imageKept": "Neither the picture nor its translation is kept.",
+  "@imageKept": {
+    "description": "The tooltip of the picture card's foot."
+  },
+  "imageZoomIn": "See it whole",
+  "@imageZoomIn": {
+    "description": "The tooltip of the picture's thumbnail on its card: clicked, the picture shows whole, as large as it was on the screen."
+  },
+  "copy": "Copy",
+  "@copy": {
+    "description": "Button that copies the translation."
+  },
+  "copied": "Copied",
+  "@copied": {
+    "description": "The Copy button for a moment after a click."
+  },
+  "imageShortcut": "Screenshot translation",
+  "@imageShortcut": {
+    "description": "Settings, General: the shortcut that translates the picture on the clipboard."
+  },
+  "shortcutDuplicate": "{keys} is the other shortcut already",
+  "@shortcutDuplicate": {
+    "description": "A shortcut recorded that the other shortcut of the app already is.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌥⇧T"
+      }
+    }
+  },
+  "screenSelectWhy": "Needs Screen Recording. Only what you select is captured.",
+  "@screenSelectWhy": {
+    "description": "Under screenSelect, and in the guide: what the permission is for."
+  },
+  "screenSelectWhyLinux": "Needs permission to take screenshots. Only what you select is translated.",
+  "@screenSelectWhyLinux": {
+    "description": "screenSelectWhy on Linux, where the desktop asks whether the app may take screenshots: what the permission is for."
+  },
+  "screenSelectTurnOn": "Turn on selecting",
+  "@screenSelectTurnOn": {
+    "description": "Button that asks for Screen Recording, to select a part of the screen."
+  },
+  "screenSelectAsking": "Waiting for the system…",
+  "@screenSelectAsking": {
+    "description": "The button while the system asks the user for Screen Recording."
+  },
+  "imageEngine": "Engine",
+  "@imageEngine": {
+    "description": "Speech & translation, the Picture Translation group: the row choosing the engine that translates pictures, from a menu of those that read them."
+  },
+  "imageShortcutRow": "Shortcut",
+  "@imageShortcutRow": {
+    "description": "Speech & translation, the Picture Translation group: the row of the shortcut that translates a picture (imageShortcut in Preferences)."
+  },
+  "guidePhaseSetup": "Set up",
+  "@guidePhaseSetup": {
+    "description": "Guide: the first phase, choosing languages, permissions and engines."
+  },
+  "guidePhaseTry": "Try it",
+  "@guidePhaseTry": {
+    "description": "Guide: the second phase, trying subtitles, pictures and the shortcuts."
+  },
+  "guidePhaseStart": "Get started",
+  "@guidePhaseStart": {
+    "description": "Guide: the last phase, where the app is then."
+  },
+  "privacyTitle": "Your privacy",
+  "@privacyTitle": {
+    "description": "Guide, permissions: the card on the right about privacy."
+  },
+  "privacySound": "Nothing is recorded",
+  "@privacySound": {
+    "description": "Privacy: the sound."
+  },
+  "privacySoundDetail": "What your Mac plays is only turned into live subtitles, and not kept.",
+  "@privacySoundDetail": {
+    "description": "Under privacySound."
+  },
+  "privacyScreen": "Your screen isn't seen",
+  "@privacyScreen": {
+    "description": "Privacy: the screen."
+  },
+  "privacyScreenDetail": "Only a screenshot you take yourself is translated, and it's gone once translated.",
+  "@privacyScreenDetail": {
+    "description": "Under privacyScreen."
+  },
+  "privacyHistory": "Records stay on this Mac",
+  "@privacyHistory": {
+    "description": "Privacy: the subtitles kept."
+  },
+  "privacyHistoryDetail": "Subtitles aren't kept unless you turn it on, and then only here.",
+  "@privacyHistoryDetail": {
+    "description": "Under privacyHistory."
+  },
+  "guideShortcutsTitle": "Shortcuts",
+  "@guideShortcutsTitle": {
+    "description": "Guide: the step with the shortcuts."
+  },
+  "guideShortcutsBody": "Press it anywhere to start or pause translating. Try it now.",
+  "@guideShortcutsBody": {
+    "description": "Guide, shortcuts step."
+  },
+  "guideSelectTitle": "Select to translate",
+  "@guideSelectTitle": {
+    "description": "Guide: the step that offers selecting text on screen to translate."
+  },
+  "guideSelectAsk": "Press a shortcut and select text on screen to see it translated. Want it?",
+  "@guideSelectAsk": {
+    "description": "Guide, selecting step: what it is, before it is on."
+  },
+  "guideSelectSettings": "Turn on Tomoru under Screen & System Audio Recording in System Settings. When asked to reopen Tomoru, click Later.",
+  "@guideSelectSettings": {
+    "description": "Guide, selecting step: once asked, it is turned on in System Settings."
+  },
+  "guideSelectIntro": "Follow the two steps below to try a real translation.",
+  "@guideSelectIntro": {
+    "description": "The guide's select-to-translate step, once it is on: what to do, over its two checks."
+  },
+  "guideSelectPress": "Press {keys}",
+  "@guideSelectPress": {
+    "description": "The first check of the select-to-translate step: press the shortcut once.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌥⇧S"
+      }
+    }
+  },
+  "guideSelectFrame": "Press it again and select the dialogue on the right",
+  "@guideSelectFrame": {
+    "description": "The second check of the select-to-translate step, once the shortcut works: press it again and select the sample dialogue on the stage, which is translated for real."
+  },
+  "guideSelectAllow": "The first time, macOS asks again: click Allow.",
+  "@guideSelectAllow": {
+    "description": "Under the second check, on a Mac: macOS asks again the first time."
+  },
+  "guideSelectHere": "Select this dialogue",
+  "@guideSelectHere": {
+    "description": "Over the sample dialogue on the guide's stage, until it is selected."
+  },
+  "shortcutWorks": "That works",
+  "@shortcutWorks": {
+    "description": "Guide: under a shortcut, once pressed right."
+  },
+  "showInFinder": "Show in Finder",
+  "@showInFinder": {
+    "description": "Button of a session kept: shows its file in Finder."
+  },
+  "tabStats": "Statistics",
+  "@tabStats": {
+    "description": "The statistics page, in the sidebar."
+  },
+  "statsRange": "Period",
+  "@statsRange": {
+    "description": "Statistics page: names the choice of period."
+  },
+  "statsRange7": "7 days",
+  "@statsRange7": {
+    "description": "Statistics page: the last 7 days."
+  },
+  "statsRange30": "30 days",
+  "@statsRange30": {
+    "description": "Statistics page: the last 30 days."
+  },
+  "statsRangeAll": "All",
+  "@statsRangeAll": {
+    "description": "Statistics page: every day."
+  },
+  "statsEmpty": "Nothing yet. Play a video or some audio while translating, and this shows how long, how much and how fast.",
+  "@statsEmpty": {
+    "description": "The statistics while nothing was ever translated."
+  },
+  "statsActivity": "Lines by day",
+  "@statsActivity": {
+    "description": "Home page: the card of a square a day, deeper for more lines, from the week Tomoru was first used."
+  },
+  "statsLess": "Less",
+  "@statsLess": {
+    "description": "Home page: the light end of the daily squares' legend."
+  },
+  "statsMore": "More",
+  "@statsMore": {
+    "description": "Home page: the deep end of the daily squares' legend."
+  },
+  "homeOpenStats": "Open Statistics",
+  "@homeOpenStats": {
+    "description": "Home page: the button by the lines by day that goes to the statistics page."
+  },
+  "openEngines": "Open Speech & translation",
+  "@openEngines": {
+    "description": "Home page and menu bar panel: the button by an error that goes to the Speech & translation page, where it is fixed. Name the page as the sidebar does."
+  },
+  "statRun": "Listening time",
+  "@statRun": {
+    "description": "Listening time across the selected period, including silence."
+  },
+  "unitHours": "h",
+  "@unitHours": {
+    "description": "Unit after a number of hours."
+  },
+  "statsDaily": "By day",
+  "@statsDaily": {
+    "description": "Statistics page: the chart's title, by day."
+  },
+  "statsMonthly": "By month",
+  "@statsMonthly": {
+    "description": "Statistics page: the chart's title, by month."
+  },
+  "statsChartShows": "Shows",
+  "@statsChartShows": {
+    "description": "Statistics page: names the choice of what the chart shows."
+  },
+  "statsUsage": "Usage",
+  "@statsUsage": {
+    "description": "Statistics page: the card of how much speech recognition or translation did, by engine."
+  },
+  "statsLatency": "Latency",
+  "@statsLatency": {
+    "description": "Statistics page: the card of how long each step takes."
+  },
+  "latFirstText": "First words heard",
+  "@latFirstText": {
+    "description": "A latency: from someone starting to speak to the first words recognized."
+  },
+  "latFirstTextDescription": "From someone starting to speak to the first words recognized",
+  "@latFirstTextDescription": {
+    "description": "Tooltip of latFirstText."
+  },
+  "latFinal": "Recognition settled",
+  "@latFinal": {
+    "description": "A latency: from a word spoken to recognition settling on it."
+  },
+  "latFinalDescription": "From a word spoken to the recognizer settling on it",
+  "@latFinalDescription": {
+    "description": "Tooltip of latFinal."
+  },
+  "latFirstTranslation": "First words translated",
+  "@latFirstTranslation": {
+    "description": "A latency: from a line showing to the first words of its translation."
+  },
+  "latFirstTranslationDescription": "From a line showing to the first words of its translation, waiting for the lines before it included",
+  "@latFirstTranslationDescription": {
+    "description": "Tooltip of latFirstTranslation."
+  },
+  "latTranslation": "Line translated",
+  "@latTranslation": {
+    "description": "A latency: from a line showing to its translation done."
+  },
+  "latTranslationDescription": "From a line showing to its translation done",
+  "@latTranslationDescription": {
+    "description": "Tooltip of latTranslation."
+  },
+  "latEndToEnd": "Speech to translation",
+  "@latEndToEnd": {
+    "description": "A latency: from the end of a sentence's speech to the first words of its translation."
+  },
+  "latEndToEndDescription": "From the end of a sentence to the first words of its translation: what you wait",
+  "@latEndToEndDescription": {
+    "description": "Tooltip of latEndToEnd."
+  },
+  "latP90": "90% within {time}",
+  "@latP90": {
+    "description": "Under a latency: the time 90% of them came within.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "1.2 s"
+      }
+    }
+  },
+  "statsSpread": "Spread",
+  "@statsSpread": {
+    "description": "Statistics page, the latency card: shows how a latency's times spread, as a histogram."
+  },
+  "latYouWait": "Total wait",
+  "@latYouWait": {
+    "description": "Statistics page, over the latency of what the user waits: from the end of speech to its translation."
+  },
+  "latHalf": "Half within {time}",
+  "@latHalf": {
+    "description": "Statistics page, on a latency's histogram: the median.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "1.2 s"
+      }
+    }
+  },
+  "latNone": "Not timed in this period yet",
+  "@latNone": {
+    "description": "Statistics page: a latency chosen that has no times in the period."
+  },
+  "statsVsBefore": "{change} vs the {n} days before",
+  "@statsVsBefore": {
+    "description": "Statistics page, under the total: how much more or less than in as many days before the period.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "30"
+      },
+      "change": {
+        "type": "String",
+        "example": "+18%"
+      }
+    }
+  },
+  "latFaster": "{time} faster than the {n} days before",
+  "@latFaster": {
+    "description": "Statistics page, by a latency: its median is this much shorter than in as many days before the period.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "30"
+      },
+      "time": {
+        "type": "String",
+        "example": "0.3 s"
+      }
+    }
+  },
+  "latSlower": "{time} slower than the {n} days before",
+  "@latSlower": {
+    "description": "Statistics page, by a latency: its median is this much longer than in as many days before the period.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "30"
+      },
+      "time": {
+        "type": "String",
+        "example": "0.3 s"
+      }
+    }
+  },
+  "latSame": "About as fast as the {n} days before",
+  "@latSame": {
+    "description": "Statistics page, by a latency: its median is about what it was in as many days before the period.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "unitSeconds": "s",
+  "@unitSeconds": {
+    "description": "Unit after a number of seconds."
+  },
+  "seconds": "{n} s",
+  "@seconds": {
+    "description": "A number of seconds.",
+    "placeholders": {
+      "n": {
+        "type": "String",
+        "example": "0.8"
+      }
+    }
+  },
+  "engineUnknown": "Engine not recorded",
+  "@engineUnknown": {
+    "description": "Statistics page: what was counted before Tomoru noted the engines."
+  },
+  "useChars": "{n} chars",
+  "@useChars": {
+    "description": "Statistics page, of a translator: the letters of its translations.",
+    "placeholders": {
+      "n": {
+        "type": "String",
+        "example": "12,345"
+      }
+    }
+  },
+  "useImages": "{n, plural, one {# picture} other {# pictures}}",
+  "@useImages": {
+    "description": "How many pictures were translated, in the statistics' Pictures side."
+  },
+  "minutes": "{n} min",
+  "@minutes": {
+    "description": "A number of minutes.",
+    "placeholders": {
+      "n": {
+        "type": "String",
+        "example": "45"
+      }
+    }
+  },
+  "hours": "{n} h",
+  "@hours": {
+    "description": "A number of hours.",
+    "placeholders": {
+      "n": {
+        "type": "String",
+        "example": "1.5"
+      }
+    }
+  },
+  "statsPerDay": "{n} a day",
+  "@statsPerDay": {
+    "description": "Statistics page, under the total: the average of a day of the period.",
+    "placeholders": {
+      "n": {
+        "type": "String",
+        "example": "42 lines"
+      }
+    }
+  },
+  "factAudio": "Billed audio",
+  "@factAudio": {
+    "description": "Statistics page, of a cloud recognizer: names the minutes of audio sent, which it bills."
+  },
+  "factInTokens": "Input tokens",
+  "@factInTokens": {
+    "description": "Statistics page, of a translator: names the input tokens it took, as the service counted them."
+  },
+  "factOutTokens": "Output tokens",
+  "@factOutTokens": {
+    "description": "Statistics page, of a translator: names the output tokens it took, as the service counted them."
+  },
+  "factFailed": "Failed",
+  "@factFailed": {
+    "description": "Statistics page, of a translator: names the lines it failed."
+  },
+  "shortcutNeedsModifierWin": "Include Ctrl, Alt or Win",
+  "@shortcutNeedsModifierWin": {
+    "description": "Shortcut field, on Windows: a key alone cannot be a global shortcut."
+  },
+  "openPanel": "Show Panel",
+  "@openPanel": {
+    "description": "In the tray icon's menu, on Linux, where clicking the icon opens its menu: shows the panel, which changes languages and what to hear."
+  },
+  "guideReadyTray": "Click Tomoru's icon in the corner of the taskbar to change languages and what to hear; right-click it to start translating or open settings. If it isn't there, it's under ^.",
+  "@guideReadyTray": {
+    "description": "Guide, last step, on Windows: where the app is afterwards."
+  },
+  "guideReadyLinux": "Click Tomoru's icon in the top bar or the system tray to start translating or open settings; Show Panel changes languages and what to hear.",
+  "@guideReadyLinux": {
+    "description": "Guide, last step, on Linux: where the app is afterwards. Show Panel is openPanel, as the menu says it."
+  },
+  "showInExplorer": "Show in File Explorer",
+  "@showInExplorer": {
+    "description": "Button of a session kept, on Windows: shows its file in File Explorer."
+  },
+  "showInFolder": "Show in Folder",
+  "@showInFolder": {
+    "description": "Button of a session kept, on Linux: shows its file in the file manager."
+  },
+  "engineNone": "None yet",
+  "@engineNone": {
+    "description": "In use, where no speech recognition is chosen yet (Windows has none of its own)."
+  },
+  "errNoAsr": "Choose speech recognition first, a model or the cloud, in Settings › Speech & translation.",
+  "@errNoAsr": {
+    "description": "Translating could not start: no speech recognition is chosen yet."
+  },
+  "guideAsrChoose": "Choose a model to run on this computer. It downloads when you choose it.",
+  "@guideAsrChoose": {
+    "description": "Guide, engines step, where the system has no speech recognition: what to choose."
+  },
+  "tryModelDownloading": "Downloading the model, {done} of {size}",
+  "tryModelThen": "Translating starts once it is downloaded.",
+  "@tryModelDownloading": {
+    "description": "The guide's try step, while the recognition model chosen is still downloading.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "example": "120 MB"
+      },
+      "size": {
+        "type": "String",
+        "example": "240 MB"
+      }
+    }
+  },
+  "@tryModelThen": {
+    "description": "Under tryModelDownloading."
+  },
+  "tryHearingWin": "Receiving sound from your computer",
+  "@tryHearingWin": {
+    "description": "tryHearing on Windows."
+  },
+  "engineHyMtCloud": "Hy-MT2 (Tencent Cloud)",
+  "@engineHyMtCloud": {
+    "description": "The name of Hy-MT2 on Tencent Cloud's TokenHub, a translation service in the cloud, in the settings' list of engines."
+  },
+  "engineHyMtCloudDescription": "Billed by tokens",
+  "@engineHyMtCloudDescription": {
+    "description": "Under Hy-MT2 on Tencent Cloud, in the settings: what it costs."
+  },
+  "mtHyMtIntro": "Create an API key in the Tencent Cloud TokenHub console.",
+  "@mtHyMtIntro": {
+    "description": "Under the API key field of Hy-MT2 on Tencent Cloud: where to get one, mtHyMtConsole linking there."
+  },
+  "errMtCloudKey": "Cloud translation has no API key. Set it up in Settings › Speech & translation.",
+  "@errMtCloudKey": {
+    "description": "Where the subtitles show, when a cloud translation service is chosen without its API key."
+  },
+  "asrCloudConsole": "Alibaba Cloud Model Studio console",
+  "@asrCloudConsole": {
+    "description": "The part of asrCloudIntro that links to the console's API key page: word for word as it is there."
+  },
+  "asrOpenAiPlatform": "OpenAI platform",
+  "@asrOpenAiPlatform": {
+    "description": "The part of asrOpenAiIntro that links to OpenAI's API key page: word for word as it is there."
+  },
+  "mtHyMtConsole": "Tencent Cloud TokenHub console",
+  "@mtHyMtConsole": {
+    "description": "The part of mtHyMtIntro that links to TokenHub's API key page: word for word as it is there."
+  },
+  "engineCloudSize": "Index-Translate {size} (cloud)",
+  "@engineCloudSize": {
+    "description": "A smaller size of Index-Translate in the cloud, by its size (9B): said to be the cloud's, as there are local ones of that size.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "9B"
+      }
+    }
+  },
+  "engineIndexCloud": "Index-Translate (bilibili)",
+  "@engineIndexCloud": {
+    "description": "Index-Translate in the cloud, its sizes together, in the settings' list of engines: by who serves it, as the other cloud services are."
+  },
+  "linkModelStudio": "Model Studio",
+  "@linkModelStudio": {
+    "description": "A small button at the top right of Qwen ASR's detail, in the settings: opens the page of its models on Alibaba Cloud Model Studio. The platform's name, short."
+  },
+  "linkTokenHub": "TokenHub",
+  "@linkTokenHub": {
+    "description": "A small button at the top right of Hy-MT2 on Tencent Cloud's detail, in the settings: opens its model's page on TokenHub. The platform's name, short."
+  },
+  "sizeQuicker": "Quicker",
+  "@sizeQuicker": {
+    "description": "Before a model's size and what it needs, in its row in the settings: this size translates or recognizes sooner than the family's other. One or two words."
+  },
+  "sizeMoreAccurate": "More accurate",
+  "@sizeMoreAccurate": {
+    "description": "Before a model's size and what it needs, in its row in the settings: this size makes fewer mistakes than the family's other. One or two words."
+  },
+  "runsHere": "Runs on this computer",
+  "@runsHere": {
+    "description": "After a model's size, in its row in the settings and the guide: this computer has the memory it needs. Short, plain."
+  },
+  "modelAndAddress": "Model and address",
+  "@modelAndAddress": {
+    "description": "A fold under a cloud service's API key, in the settings: opens its model and address fields, which most leave as they are."
+  },
+  "feedback": "Feedback & ideas",
+  "@feedback": {
+    "description": "About: the row giving feedback, a problem or an idea, and the title of its dialog."
+  },
+  "feedbackHint": "A problem or an idea, with an AI agent or on GitHub",
+  "@feedbackHint": {
+    "description": "About: the note under Feedback & ideas."
+  },
+  "feedbackKind": "Kind of feedback",
+  "@feedbackKind": {
+    "description": "The feedback dialog: the name of its choice between Problem and Idea, for screen readers."
+  },
+  "feedbackProblem": "Problem",
+  "@feedbackProblem": {
+    "description": "The feedback dialog: the segment for something that doesn't work as it should."
+  },
+  "feedbackIdea": "Idea",
+  "@feedbackIdea": {
+    "description": "The feedback dialog: the segment for something Tomoru could do, or do better."
+  },
+  "feedbackOpen": "Send feedback…",
+  "@feedbackOpen": {
+    "description": "About: the button that opens the feedback dialog."
+  },
+  "feedbackIntroProblem": "Say what went wrong, copy it and paste it into an AI agent like Claude Code or Codex: it looks through the logs with you, and opens the issue on GitHub once you say yes.",
+  "@feedbackIntroProblem": {
+    "description": "The feedback dialog with Problem chosen: under its title."
+  },
+  "feedbackIntroIdea": "Say what you'd like Tomoru to do, copy it and paste it into an AI agent like Claude Code or Codex: it shapes it into a suggestion with you, and opens the issue on GitHub once you say yes.",
+  "@feedbackIntroIdea": {
+    "description": "The feedback dialog with Idea chosen: under its title."
+  },
+  "feedbackPlaceholderProblem": "e.g. Watching Frieren on Crunchyroll, the subtitles stopped after ten minutes",
+  "@feedbackPlaceholderProblem": {
+    "description": "The feedback dialog with Problem chosen: the example in its empty text box."
+  },
+  "feedbackPlaceholderIdea": "e.g. Watching Frieren, I'd like to save an episode's subtitles as an SRT file",
+  "@feedbackPlaceholderIdea": {
+    "description": "The feedback dialog with Idea chosen: the example in its empty text box."
+  },
+  "feedbackSummary": "Copied with it",
+  "@feedbackSummary": {
+    "description": "The feedback dialog: the title over what goes with the user's words."
+  },
+  "feedbackVersion": "Version",
+  "@feedbackVersion": {
+    "description": "The feedback dialog: the app's version, beside \"Tomoru 0.1.4\"."
+  },
+  "feedbackSystem": "System",
+  "@feedbackSystem": {
+    "description": "The feedback dialog: the system's name and version, beside \"macOS 26.1\"."
+  },
+  "feedbackEngines": "Engines",
+  "@feedbackEngines": {
+    "description": "The feedback dialog: recognition and translation, beside \"Apple → Index-Translate cloud\"."
+  },
+  "feedbackLangs": "Languages",
+  "@feedbackLangs": {
+    "description": "The feedback dialog: the languages translated, beside \"Japanese → Chinese\"."
+  },
+  "feedbackPrivate": "No API keys, subtitles or recordings",
+  "@feedbackPrivate": {
+    "description": "The feedback dialog: beside a lock, under what goes with the user's words."
+  },
+  "feedbackShow": "What is copied",
+  "@feedbackShow": {
+    "description": "The feedback dialog: a fold showing the whole text copied."
+  },
+  "feedbackOnGitHub": "Open on GitHub",
+  "@feedbackOnGitHub": {
+    "description": "The feedback dialog: opens GitHub's issue form, started with what the user wrote and the app's setup."
+  },
+  "feedbackCopy": "Copy for an AI agent",
+  "@feedbackCopy": {
+    "description": "The feedback dialog: copies the user's words with the app's setup and a guide for an AI agent."
+  },
+  "selectionTitle": "Selection translation",
+  "@selectionTitle": {
+    "description": "The title of the window that translates selected text, and of the switch under Translation in Speech & Translation that turns it on."
+  },
+  "selectionDesc": "Select text in any app and a translate button shows beside it.",
+  "@selectionDesc": {
+    "description": "Speech & translation, under Translation: under the Selection translation switch, which is off by default."
+  },
+  "selectionButton": "Translate",
+  "@selectionButton": {
+    "description": "The tooltip and label of the small button that shows beside selected text in any app."
+  },
+  "selectionAccess": "Read selected text",
+  "@selectionAccess": {
+    "description": "Speech & translation, under the Selection translation switch, macOS: the row asking for Accessibility, which reads selected text."
+  },
+  "selectionAccessOff": "Needs Accessibility, which is off",
+  "@selectionAccessOff": {
+    "description": "Under selectionAccess while Accessibility is off for Tomoru; the button beside it opens System Settings."
+  },
+  "selectionDesktopNo": "This desktop doesn't let Tomoru read selected text",
+  "@selectionDesktopNo": {
+    "description": "Under selectionAccess, and in the guide, on Linux desktops that don't let apps read the selection (Wayland desktops other than Plasma and GNOME, or GNOME with user extensions off); there is no button."
+  },
+  "selectionExtension": "Tomoru reads selected text here through a small GNOME Shell extension",
+  "@selectionExtension": {
+    "description": "Under selectionAccess, and in the guide, on GNOME before Tomoru's Shell extension is installed; the button beside it (selectionExtensionInstall) installs it."
+  },
+  "extensionInstall": "Install extension",
+  "@extensionInstall": {
+    "description": "Button beside selectionExtension and extensionName, and the guide's extension step: installs and turns on Tomoru's GNOME Shell extension."
+  },
+  "extensionRelogin": "Log out and back in to finish installing the extension",
+  "@extensionRelogin": {
+    "description": "Under selectionAccess and extensionName, and in the guide, on GNOME after the extension is installed or updated: GNOME loads it only at the next login."
+  },
+  "guideExtensionTitle": "Add Tomoru's GNOME extension",
+  "@guideExtensionTitle": {
+    "description": "Title of the first-run guide's step on GNOME under Wayland that installs Tomoru's GNOME Shell extension."
+  },
+  "guideExtensionIntro": "GNOME doesn't tell apps where the pointer is over other windows. A small GNOME Shell extension tells Tomoru, so pointing at the subtitles over a video shows their toolbar, or their lock once they are locked.",
+  "@guideExtensionIntro": {
+    "description": "Under guideExtensionTitle: why Tomoru needs its GNOME Shell extension."
+  },
+  "extensionName": "Tomoru's GNOME extension",
+  "@extensionName": {
+    "description": "Name of Tomoru's GNOME Shell extension, in the guide's step and in Subtitle style on GNOME before it works."
+  },
+  "extensionWhat": "Tells Tomoru where the pointer is and what text you select, only while Tomoru asks",
+  "@extensionWhat": {
+    "description": "Under extensionName: what the extension does."
+  },
+  "extensionDenied": "GNOME didn't turn the extension on. Check that extensions are allowed in GNOME's Extensions app.",
+  "@extensionDenied": {
+    "description": "In the guide's extension step, when GNOME refuses the extension (user extensions turned off, or a GNOME version it doesn't list)."
+  },
+  "guideSelectionIntro": "Select text in any app and a button shows beside it. Click it to translate; only then does the text go to your translation engine.",
+  "@guideSelectionIntro": {
+    "description": "The first-run guide, the Selection Translation step: what it does, under the title."
+  },
+  "guideSelectionTurnOn": "Turn on selection translation",
+  "@guideSelectionTurnOn": {
+    "description": "The first-run guide, the Selection Translation step: the button that turns it on (it is off by default)."
+  },
+  "guideSelectionLater": "It's off by default. You can turn it on later in Settings.",
+  "@guideSelectionLater": {
+    "description": "The first-run guide, the Selection Translation step: under the button that turns it on."
+  },
+  "guideSelectionOn": "Selection translation is on",
+  "@guideSelectionOn": {
+    "description": "The first-run guide, the Selection Translation step: the check after it is turned on."
+  },
+  "guideSelectionTry": "Try it on the right, or select a line in any app and click the button beside it.",
+  "@guideSelectionTry": {
+    "description": "The first-run guide, the Selection Translation step: under guideSelectionOn once it can read selections."
+  },
+  "guideSelectionHere": "Select some of this text",
+  "@guideSelectionHere": {
+    "description": "The first-run guide, the Selection Translation step: the hint above the sample text the user selects to try it."
+  },
+  "lookupFailed": "Couldn't translate this text. Try again in a moment.",
+  "@lookupFailed": {
+    "description": "The selection translation window, when translating failed; the error is under it."
+  },
+  "selectionEngine": "Translation engine",
+  "@selectionEngine": {
+    "description": "The selection translation window, at its foot: the menu of the engine that translates selections; its value is the engine's name."
+  },
+  "statTranslations": "Translated",
+  "@statTranslations": {
+    "description": "Statistics, Pictures and Selections: the label over how many were translated."
+  },
+  "unitTimes": "{n, plural, one {time} other {times}}",
+  "@unitTimes": {
+    "description": "Statistics, Selections: the unit after the number of selections translated; n is that number."
+  },
+  "useTimes": "{n, plural, one {# time} other {# times}}",
+  "@useTimes": {
+    "description": "A number of selection translations, in the statistics."
+  },
+  "factSelectionChars": "Selected text",
+  "@factSelectionChars": {
+    "description": "Statistics, Selections: how much selected text an engine translated."
+  },
+  "latPicture": "Picture translated",
+  "@latPicture": {
+    "description": "Statistics: the median time from taking a picture to its translation."
+  },
+  "latSelection": "Selection translated",
+  "@latSelection": {
+    "description": "Statistics: the median time from clicking the translate button to the selection's translation."
+  },
+  "statsPictures": "Pictures",
+  "@statsPictures": {
+    "description": "Statistics: the third choice of what the chart shows, after Speech recognition and Translation: picture translations."
+  },
+  "statsSelections": "Selections",
+  "@statsSelections": {
+    "description": "Statistics: the fourth choice of what the chart shows: selection translations."
+  },
+  "unitPictures": "{n, plural, one {picture} other {pictures}}",
+  "@unitPictures": {
+    "description": "Statistics, Pictures: the unit after the number of pictures translated; n is that number."
+  },
+  "speakers": "Tell speakers apart",
+  "speakersDesc": "Numbers each voice and translates each person's lines separately",
+  "speakersNeedModel": "Needs a {size} on-device model",
+  "speakersNoGPU": "No usable GPU. Uses about 2 extra CPU cores.",
+  "speakersApple": "Apple Speech doesn't pass audio to Tomoru. Choose another speech engine to use this.",
+  "speakersFailed": "Couldn't tell speakers apart: {reason}",
+  "speakerName": "Speaker {n}",
+  "speakerLine": "Speaker {n}: ",
+  "@speakers": {
+    "description": "The setting that numbers the voices in the subtitles."
+  },
+  "@speakersDesc": {
+    "description": "What telling speakers apart does, under the setting."
+  },
+  "@speakersNeedModel": {
+    "description": "Shown before the speaker model is downloaded.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "109 MB"
+      }
+    }
+  },
+  "@speakersNoGPU": {
+    "description": "Shown when the diarization runtime has no usable GPU."
+  },
+  "@speakersApple": {
+    "description": "Why speaker names are unavailable with Apple's recognition."
+  },
+  "@speakersFailed": {
+    "description": "Under the speakers setting when the diarizer could not start or stopped during a session.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "the runtime did not start"
+      }
+    }
+  },
+  "@speakerName": {
+    "description": "A speaker label before a subtitle line.",
+    "placeholders": {
+      "n": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  },
+  "@speakerLine": {
+    "description": "A speaker prefix on a recorded or exported line.",
+    "placeholders": {
+      "n": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  }
+}

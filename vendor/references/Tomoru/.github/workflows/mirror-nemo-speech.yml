@@ -1,0 +1,38 @@
+name: Mirror NeMo-Speech.cpp
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to mirror; empty mirrors every release missing from ModelScope
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-nemo-speech
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == 'ACAne0320/Tomoru'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install modelscope==1.40.3
+      - run: python scripts/nemo-speech-mirror/mirror.py "$TAG"
+        env:
+          TAG: ${{ inputs.tag }}
+          MODELSCOPE_API_TOKEN: ${{ secrets.MODELSCOPE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          MODELSCOPE_REPO_TREE_PAGE_TIMEOUT_SECONDS: "120"
+          MODELSCOPE_REPO_TREE_PAGE_MAX_ATTEMPTS: "6"
+          MODELSCOPE_REPO_TREE_PAGE_RETRY_MAX_DELAY_SECONDS: "60"

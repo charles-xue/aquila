@@ -1,0 +1,388 @@
+{
+  "uses": {
+    "live": {
+      "title": "外語直播",
+      "srcLang": "ja",
+      "src": "みんな、ギフトありがとう！",
+      "tgt": "謝謝大家的禮物！"
+    },
+    "anime": {
+      "title": "生肉動畫",
+      "srcLang": "ja",
+      "src": "今夜は、星がよく見えるね。",
+      "tgt": "今晚的星星，看得好清楚。"
+    },
+    "vtuber": {
+      "title": "VTuber 與精華剪輯",
+      "srcLang": "ko",
+      "src": "여러분, 안녕하세요.",
+      "tgt": "大家晚上好。"
+    },
+    "games": {
+      "title": "遊戲",
+      "srcLang": "en",
+      "src": "This boss's second phase is really tough.",
+      "tgt": "這個 Boss 的第二階段超強的。"
+    },
+    "meetings": {
+      "title": "會議與線上課程",
+      "srcLang": "en",
+      "src": "Let's circle back on this next week.",
+      "tgt": "這個我們下週再聊。"
+    },
+    "eyebrow": "適合這些時候",
+    "title": "沒有字幕的，都交給它"
+  },
+  "meta": {
+    "title": "Tomoru：看什麼，都有字幕 | 電腦即時雙語字幕翻譯",
+    "description": "Tomoru 直接擷取電腦聲音，即時產生懸浮雙語字幕。無論是看直播、追新番還是玩遊戲，只要電腦有聲音，字幕就在。辨識與翻譯支援離線或雲端執行，完全開源免費，支援 macOS、Windows 和 Linux。",
+    "ogTitle": "Tomoru：看什麼，都有字幕",
+    "ogDescription": "直接擷取電腦聲音，即時產生懸浮雙語字幕。無論是看直播、追新番還是玩遊戲，電腦只要有聲音，字幕就在。",
+    "ogImageAlt": "Tomoru 和頭頂的企鵝 ルビ 抬頭看著一句日文和它亮成琥珀色的中文譯文",
+    "ldDescription": "直接擷取電腦聲音，即時產生懸浮雙語字幕。無論是看直播、追新番還是玩遊戲，只要電腦有聲音，字幕就在。辨識與翻譯支援離線或雲端執行。"
+  },
+  "header": {
+    "skip": "跳至主內容",
+    "homeLabel": "Tomoru 首頁",
+    "githubLabel": "GitHub 上的 Tomoru",
+    "language": "語言"
+  },
+  "nav": {
+    "download": "下載"
+  },
+  "hero": {
+    "claim": "看什麼，都有字幕。",
+    "lead": "直接擷取電腦聲音，即時產生懸浮雙語字幕。外語直播、生肉動畫、遊戲與跨國會議隨開即用。",
+    "download": "免費下載",
+    "platforms": "macOS、Windows 和 Linux",
+    "altSource": "下載慢？換個線路：",
+    "source": "檢視原始碼",
+    "factsLabel": "特色亮點",
+    "facts": {
+      "languages": "31 種語言互譯",
+      "engines": "本機或雲端",
+      "systems": "macOS / Windows / Linux",
+      "license": "開源 GPL-3.0"
+    },
+    "visualLabel": "在選單列點開 Tomoru 開始翻譯，正在播放的遊戲直播上方出現雙語字幕：日文原文是白色，中文譯文是琥珀色，新的一句從下面出現，舊的往上推",
+    "screenTitle": "直播 · 遊戲實況",
+    "listening": "正在聽 · 日語 → 中文",
+    "line1": {
+      "src": "皆さん、こんばんは。",
+      "tgt": "大家晚上好。"
+    },
+    "line2": {
+      "src": "今日の配信はいつもより少し長くなります。",
+      "tgt": "今天的直播會比平常長一點。"
+    },
+    "streamTitle": "【初見】第三章ボス戦！今日は長めです",
+    "chat": {
+      "c1": "こんばんは〜",
+      "c2": "待ってた！",
+      "c3": "ボス戦たのしみ",
+      "c4": "今日の装備いいね",
+      "c5": "8888888",
+      "c6": "がんばれー！"
+    }
+  },
+  "js": {
+    "rollLang": "ja",
+    "forMac": "適用於 macOS · Apple 晶片",
+    "forWindows": "適用於 Windows 10/11 · x64",
+    "forLinux": "適用於 Linux · x64（.deb）",
+    "forWindowsArm": "適用於 Windows 10/11 · arm64",
+    "forLinuxArm": "適用於 Linux · arm64（.deb）",
+    "copied": "已複製",
+    "roll": [
+      {
+        "src": [
+          "まずは",
+          "コメントを見てみましょう。"
+        ],
+        "draft": "",
+        "tgt": "先看一下留言吧。"
+      },
+      {
+        "src": [
+          "みんな、",
+          "ギフトありがとう！"
+        ],
+        "draft": "",
+        "tgt": "謝謝大家的禮物！"
+      },
+      {
+        "src": [
+          "よし、",
+          "じゃあ始めましょう。"
+        ],
+        "draft": "",
+        "tgt": "好，那我們開始吧。"
+      },
+      {
+        "src": [
+          "前回は第三章の",
+          "最後で",
+          "詰まっちゃいました。"
+        ],
+        "draft": "上次在第三章……",
+        "tgt": "上次卡在了第三章的最後。"
+      },
+      {
+        "src": [
+          "今回は",
+          "もっといい装備を",
+          "用意してきました。"
+        ],
+        "draft": "這次準備了……",
+        "tgt": "這次準備了更好的裝備。"
+      },
+      {
+        "src": [
+          "あ、",
+          "ボスが出てきた！"
+        ],
+        "draft": "",
+        "tgt": "啊，Boss 出來了！"
+      },
+      {
+        "src": [
+          "このボスの",
+          "第二形態が",
+          "めっちゃ強いんだよね。"
+        ],
+        "draft": "這個 Boss 的第二階段……",
+        "tgt": "這個 Boss 的第二階段超強的。"
+      },
+      {
+        "src": [
+          "皆さん、",
+          "こんばんは。"
+        ],
+        "draft": "",
+        "tgt": "大家晚上好。"
+      },
+      {
+        "src": [
+          "今日の配信は",
+          "いつもより",
+          "少し長くなります。"
+        ],
+        "draft": "今天的直播……",
+        "tgt": "今天的直播會比平常長一點。"
+      }
+    ]
+  },
+  "features": {
+    "eyebrow": "為什麼選擇 Tomoru",
+    "title": "電腦播放什麼，就翻譯什麼",
+    "lead": "無論是看直播、追新番還是玩遊戲，電腦只要有聲音，字幕就在。",
+    "overlay": {
+      "artLabel": "把遊戲上方的字幕拖到合適的位置，鎖定後，點字幕下面的遊戲選單也點得到",
+      "sub2": {
+        "srcLang": "ja",
+        "src": "あ、ボスが出てきた！",
+        "tgt": "啊，Boss 出來了！"
+      },
+      "title": "置頂懸浮，點擊穿透",
+      "body": "字幕視窗始終懸浮在最前端。可隨意拖曳與調整大小，鎖定後滑鼠直接穿透操作，螢幕錄影推流時支援自動隱形。"
+    },
+    "capture": {
+      "artLabel": "在 Tomoru 的面板裡把音源從所有系統聲音換成只聽 Chrome",
+      "title": "原生內錄，不碰麥克風",
+      "body": "直接擷取系統音訊輸出，從不呼叫麥克風。既能全域監聽，也可以單獨指定一個應用程式（例如玩遊戲時，只翻譯瀏覽器裡的直播）。"
+    },
+    "engines": {
+      "artLabel": "在本機與雲端之間切換：本機時資料留在電腦內，雲端時只發送至選定服務",
+      "local": "本機",
+      "cloud": "雲端",
+      "title": "離線或雲端，按需切換",
+      "body": "語音辨識與翻譯均支援純本機離線執行，資料全程不離開電腦；亦內建免費雲端翻譯，或依需求串接自己的大型語言模型 API。"
+    }
+  },
+  "details": {
+    "eyebrow": "細節",
+    "title": "專為看懂生肉打磨的細節",
+    "draft": {
+      "tag": "搶先翻譯",
+      "title": "不用乾等整句話說完",
+      "body": "說話尚未停頓時，先即時顯示前半句大意；整句結束再自動校準為完整譯文。收看快節奏直播不再延遲滯後。",
+      "artLabel": "說話進行到一半時先出現譯文大意，說完後切換為完整譯文",
+      "srcLang": "ja",
+      "chunk1": "今日の配信は",
+      "chunk2": "いつもより",
+      "chunk3": "少し長くなります。",
+      "draft": "今天的直播……",
+      "final": "今天的直播會比平常長一點。",
+      "draftNote": "大意",
+      "finalNote": "完整譯文"
+    },
+    "scenes": {
+      "tag": "翻譯場景與專有名詞對照表",
+      "title": "專有名詞與人名，不再翻車",
+      "body": "語音辨識容易把人名聽成同音近音字，機器翻譯也常有望文生義的問題（例如把「<span lang=\"ja\">クラウド</span>」翻成「雲」）。你可以為常看的動畫或遊戲建立專屬詞表，自動糾錯同音字並統一譯名；串接自己的 API 時，還能從字幕紀錄中自動學習新詞。",
+      "artLabel": "用通用場景時，メテオ 被聽成 メデオ、クラウド 被譯成雲；在面板裡換成最終幻想 VII 場景後，下一句的原文和譯文都對了",
+      "srcLang": "ja",
+      "srcBefore": "クラウド、<span class=\"bad\">メデオ</span>が来る！",
+      "tgtBefore": "<span class=\"bad\">雲</span>，<span class=\"bad\">美迪奧</span>要來了！",
+      "srcAfter": "クラウド、<span class=\"good\">メテオ</span>が来る！",
+      "tgtAfter": "<span class=\"good\">克勞德</span>，<span class=\"good\">隕石</span>要來了！",
+      "glossary": "專有名詞對照",
+      "term1": "<span lang=\"ja\">クラウド</span> → 克勞德",
+      "term2": "<span lang=\"ja\">メテオ</span> → 隕石",
+      "term3": "<span lang=\"ja\">エアリス</span> → 愛麗絲"
+    },
+    "picture": {
+      "tag": "翻譯螢幕上的文字",
+      "title": "無聲畫面，框選即翻",
+      "body": "遇到沒有配音的遊戲對白、影片看板或直播聊天室，按 <kbd>⌥⇧S</kbd>（Windows 和 Linux 為 <kbd>Alt+Shift+S</kbd>）框選螢幕即可即時翻譯。選用本機模型時，截圖辨識同樣完全留在本機。",
+      "artLabel": "按下快速鍵，框選遊戲裡的日文對話框，旁邊的視窗裡出現中文譯文",
+      "srcLang": "ja",
+      "srcName": "エルナ",
+      "src1": "クロード、あの塔のてっぺんで光ってるもの……",
+      "src2": "まさか「星の欠片」じゃないよね？",
+      "tgtName": "艾露娜",
+      "tgt1": "克勞德，塔頂上那個發光的東西……",
+      "tgt2": "該不會就是「星之碎片」吧？"
+    }
+  },
+  "start": {
+    "eyebrow": "上手",
+    "title": "三步，字幕就出來了",
+    "install": {
+      "title": "下載執行",
+      "body": "按兩下執行安裝套件（未簽章提示點選「強制打開」即可）；或在終端機直接執行一行指令碼安裝，免去系統攔截彈窗。Linux 上建議用指令安裝：這樣安裝的會自動更新，.deb 套件不會。"
+    },
+    "terminal": "用終端機安裝",
+    "copyMac": "複製 macOS 和 Linux 的安裝指令",
+    "copyWindows": "複製 Windows 的安裝指令（PowerShell）",
+    "copy": "複製",
+    "choose": {
+      "title": "選擇語言與引擎",
+      "body": "跟隨新手引導選擇來源語言與目標語言，並按需設定離線本機模型或雲端介面。"
+    },
+    "try": {
+      "title": "快速試播，隨開隨用",
+      "body": "播放內建範例確認字幕正常出字即可。平時安靜常駐選單列，隨時快速啟停。"
+    },
+    "shotAlt": "首次使用引導的「來試試看」：點播放範例，Tomoru 依序確認收到電腦的聲音、辨識出日語、翻譯成中文，右邊出現雙語字幕"
+  },
+  "privacy": {
+    "eyebrow": "隱私",
+    "title": "離線可用，資料不離裝置",
+    "mic": {
+      "title": "不碰麥克風",
+      "body": "只擷取電腦內錄聲音，全程不申請麥克風權限，音訊串流用完即走、不作留存。"
+    },
+    "local": {
+      "title": "離線處理，資料不離裝置",
+      "body": "選擇本機引擎時，所有運算皆在你的電腦上完成；即使使用雲端，資料也僅直連你指定的 API 服務。"
+    },
+    "history": {
+      "title": "歷史紀錄預設不存",
+      "body": "字幕紀錄預設處於關閉狀態。即使手動開啟，原文與譯文也僅存放在本機，隨時可一鍵徹底刪除。"
+    },
+    "telemetry": {
+      "title": "零遙測追蹤",
+      "body": "完全不包含使用者分析與遙測打點。除檢查更新存取 GitHub、下載模型存取開源社群外，不會向任何伺服器發送資料。"
+    }
+  },
+  "mascot": {
+    "alt": "Tomoru：靛藍短髮、髮尾琥珀色的女孩，開心地抬頭看著頭頂抱著紙燈籠的企鵝 ルビ",
+    "eyebrow": "Tomoru 和 ルビ",
+    "title": "提著燈籠的女孩，和頭頂的企鵝",
+    "name": "app 的名字來自看板娘 Tomoru（<span lang=\"ja\">ともる</span>），一個提著紙燈籠的女孩：<span lang=\"ja\">灯る</span> 是「點亮」的意思。她頭頂的企鵝叫 <span lang=\"ja\">ルビ</span>（Rubi），名字取自標在難字上方、協助閱讀的那行小字。",
+    "tray": "未在翻譯時，她們在選單列裡打瞌睡；開始翻譯，就一起醒過來。",
+    "idle": "未在翻譯",
+    "on": "翻譯中"
+  },
+  "callback": {
+    "lead": "下載之後，app 會自動更新。",
+    "req": "macOS 26 或更新版本 · Apple 晶片　|　Windows 10/11 · x64、arm64　|　Linux · x64、arm64",
+    "peekAlt": "Tomoru 和頭頂的企鵝 ルビ 從螢幕下方探出頭"
+  },
+  "ld": {
+    "features": [
+      "電腦正在播放的聲音，即時雙語字幕",
+      "擷取系統聲音，不用麥克風",
+      "全部系統聲音，或在 macOS 和 Windows 上只聽一個應用程式",
+      "字幕置頂，可鎖定穿透點擊，螢幕錄影時可隱藏",
+      "一句話還沒說完，先給出譯文草稿",
+      "場景和詞彙表，讓名字保持一致",
+      "框選螢幕上的文字來翻譯",
+      "本機或雲端的辨識與翻譯，沒有遙測"
+    ]
+  },
+  "footer": {
+    "tagline": "把電腦播放的聲音變成雙語字幕。",
+    "product": "產品",
+    "helpInstall": "安裝與權限",
+    "helpOffline": "本機離線模型",
+    "changelog": "更新記錄",
+    "openSource": "開源",
+    "contributing": "參與貢獻",
+    "security": "回報安全問題",
+    "issues": "回報問題",
+    "license": "授權條款",
+    "trademarks": "商標說明",
+    "thanks": "致謝",
+    "licenses": "第三方授權條款",
+    "contributors": "貢獻者"
+  },
+  "links": {
+    "contributing": "https://github.com/ACAne0320/Tomoru/blob/main/CONTRIBUTING_zh.md",
+    "security": "https://github.com/ACAne0320/Tomoru/blob/main/SECURITY_zh.md",
+    "trademarks": "https://github.com/ACAne0320/Tomoru/blob/main/TRADEMARKS_zh.md",
+    "licenses": "https://github.com/ACAne0320/Tomoru/blob/main/docs/third-party-licenses_zh.md",
+    "helpInstall": "/zh-hant/help/install/",
+    "helpOffline": "/zh-hant/help/offline/",
+    "helpLang": "zh-Hant"
+  },
+  "notFound": {
+    "title": "找不到此頁面 | Tomoru",
+    "claim": "這一頁沒有字幕。",
+    "lead": "你要找的頁面不存在，或已經搬遷。",
+    "home": "回到首頁"
+  },
+  "mock": {
+    "idle": "還沒開始翻譯",
+    "translating": "正在翻譯",
+    "today": "今日聆聽",
+    "session": "本次聆聽",
+    "lines": "{n} 句",
+    "linesOne": "{n} 句",
+    "start": "開始",
+    "pause": "暫停",
+    "scene": "場景",
+    "general": "通用",
+    "sceneGame": "最終幻想 VII",
+    "source": "音源",
+    "sourceAll": "所有系統聲音",
+    "playing": "正在播放",
+    "from": "日語",
+    "to": "中文",
+    "engines": "辨識與翻譯",
+    "asr": "語音辨識",
+    "mt": "翻譯",
+    "picture": "圖片翻譯"
+  },
+  "game": {
+    "fight": "たたかう",
+    "skill": "スキル",
+    "item": "アイテム",
+    "run": "にげる"
+  },
+  "guide": {
+    "setup": "設定",
+    "try": "體驗一下",
+    "start": "開始使用",
+    "title": "來試試看",
+    "body": "播放一段日語影片，或者讓 Tomoru 念幾句範例。",
+    "play": "播放範例",
+    "hearing": "接收電腦的聲音",
+    "recognizing": "辨識日語",
+    "translating": "翻譯成中文",
+    "back": "返回",
+    "skip": "略過",
+    "next": "繼續"
+  }
+}

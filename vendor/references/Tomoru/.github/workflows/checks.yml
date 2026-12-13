@@ -1,0 +1,76 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.paths.outputs.go == 'true' || steps.paths.outputs.comments == 'true' || steps.paths.outputs.licenses == 'true' || steps.paths.outputs.ci == 'true' }}
+      swift: ${{ steps.paths.outputs.swift == 'true' || steps.paths.outputs.ci == 'true' }}
+      text: ${{ steps.paths.outputs.text == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v4
+        id: paths
+        with:
+          filters: .github/paths.yml
+
+  go:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Windows C compiler and libpulse's and GTK 3's headers, to vet the engines' cgo
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 libpulse-dev libgtk-3-dev
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            app/go.sum
+            engine/asr/go.sum
+            engine/shared/go.sum
+            engine/windows/go.sum
+            engine/linux/go.sum
+      - name: Keep the linters check.sh builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/tomoru-tools
+          key: tomoru-tools-${{ runner.os }}-${{ hashFiles('scripts/check.sh') }}
+      - run: scripts/check.sh go
+
+  text:
+    needs: changes
+    if: needs.changes.outputs.text == 'true' && needs.changes.outputs.go != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - run: scripts/check.sh text
+
+  swift:
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check.sh swift

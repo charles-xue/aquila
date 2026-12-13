@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "title": "贡献者 | Tomoru",
+    "description": "报告问题、提出建议或贡献代码，让 Tomoru 变得更好的人，以及他们带来的每一次改动。"
+  },
+  "eyebrow": "STAFF",
+  "title": "贡献者",
+  "pause": "暂停",
+  "play": "播放",
+  "restart": "从头放",
+  "byPerson": "按人查看",
+  "byPersonLead": "每个人做了什么，进了哪个版本。",
+  "find": "找一个名字",
+  "madeBy": "制作",
+  "thanks": "谢谢你们",
+  "next": "下一行，也许是你的：",
+  "nextLink": "提一个 issue",
+  "credits": {
+    "zhangnjsd-227": "让字幕在 Wayland 下拖动和调整大小时跟着指针走",
+    "fisk26449-sketch-217": "提议让 llama.cpp 等自己搭的识别服务也能边说边出字幕",
+    "vanjune-205": "提议一段时间没有字幕后自动暂停翻译",
+    "shirazunagisa-187": "提议在字幕里区分说话人",
+    "shirazunagisa-180": "用本地模型给声音编号，按说话人断行并分开翻译",
+    "elviscai-177": "提议在应用里加上官网入口",
+    "tars-snail-185": "发现 GNOME 下显示字幕时，新打开的窗口拿不到焦点",
+    "tars-snail-188": "让 Linux 字幕窗口贴合显示内容，GNOME 下新窗口能正常拿到焦点",
+    "gboxer-172": "查出录屏软件会让 Windows 上的本地模型崩溃",
+    "axianixx-169": "发现 Qwen3-ASR 快下完时会报 416 中断",
+    "elviscai-165": "提议让每个场景单独选识别和翻译引擎",
+    "yihanglee-cn-67": "提议把字幕记录导出成文本",
+    "7mrlan-65": "让字幕也能显示在 macOS 全屏视频上方",
+    "miser117-56": "提议自动识别说的是哪种语言",
+    "atiati123-28": "发现 Windows 上听不到 Teams 通话的声音",
+    "n0rth-w1nd-24": "提议字幕只显示原文、不翻译",
+    "nikocat233-230": "反馈 Windows 上模型总下载到 C 盘且卸载后残留的问题",
+    "hao4wang-5": "提议自选模型存放位置，并加入腾讯的 Hy-MT2"
+  }
+}

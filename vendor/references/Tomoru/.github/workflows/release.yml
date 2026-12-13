@@ -1,0 +1,404 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version, and take its notes from the changelog
+        run: |
+          version=$(jq -r .version app/mygo.json)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME is not the version of app/mygo.json, $version."
+            exit 1
+          fi
+          awk -v v="## $version" '$0 == v { on = 1; next } on && /^## / { exit } on' app/CHANGELOG.md |
+            awk '
+              function flush() { if (line != "") print line; line = "" }
+              /^$/ || /^#/ { flush(); print; next }
+              line != "" && !/^ *(- |[0-9]+\. )|^\||^```/ { sub(/^ +/, ""); line = line " " $0; next }
+              { flush(); line = $0 }
+              END { flush() }' > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::app/CHANGELOG.md has no section for $version."
+            exit 1
+          fi
+          releases="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          tarball="tomoru-$version-linux-amd64.tar.gz"
+          tarball_arm="tomoru-$version-linux-arm64.tar.gz"
+          deb="tomoru_$(printf %s "$version" | tr -- '-+' '..')_amd64.deb"
+          deb_arm="tomoru_$(printf %s "$version" | tr -- '-+' '..')_arm64.deb"
+          case "$GITHUB_REF_NAME" in
+          *-*) linux="On any Linux distribution, download [$tarball]($releases/$tarball) or on arm64 [$tarball_arm]($releases/$tarball_arm), and [install.sh]($releases/install.sh), and run \`sh install.sh <archive>\` where they are: it installs this prerelease without root, and that install updates itself to the next release; the Debian package does not." ;;
+          *) linux="On any Linux distribution, \`curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/latest/download/install.sh | sh\` installs the latest release without root, and that install updates itself; the Debian package does not." ;;
+          esac
+          cat >> "$RUNNER_TEMP/notes.md" <<NOTES
+
+          ## Download
+
+          | | GitHub | Mainland China |
+          |---|---|---|
+          | macOS (Apple silicon) | [tomoru-$version-arm64.dmg]($releases/tomoru-$version-arm64.dmg) | [tomoru.acane.dev/download/mac](https://tomoru.acane.dev/download/mac?from=cloudflare) |
+          | Windows 10/11 x64 | [tomoru-setup-$version-amd64.exe]($releases/tomoru-setup-$version-amd64.exe) | [tomoru.acane.dev/download/windows](https://tomoru.acane.dev/download/windows?from=cloudflare) |
+          | Windows 10/11 arm64 | [tomoru-setup-$version-arm64.exe]($releases/tomoru-setup-$version-arm64.exe) | [tomoru.acane.dev/download/windows-arm64](https://tomoru.acane.dev/download/windows-arm64?from=cloudflare) |
+          | Linux x64 (Debian, Ubuntu) | [$deb]($releases/$deb) | [tomoru.acane.dev/download/linux](https://tomoru.acane.dev/download/linux?from=cloudflare) |
+          | Linux arm64 (Debian, Ubuntu) | [$deb_arm]($releases/$deb_arm) | [tomoru.acane.dev/download/linux-arm64](https://tomoru.acane.dev/download/linux-arm64?from=cloudflare) |
+
+          The mainland China links give the latest release, half an hour at most after it is published.
+          $linux
+          NOTES
+          credits() {
+            { grep -o '\[[^]]*\]([^)]*) by @[A-Za-z0-9-]*' || true; } |
+              awk '{ kind = $1 ~ /\/issues\// ? "issue" : "code"; if (!((kind, $NF) in seen)) { seen[kind, $NF]; print kind, $NF, $1 } }'
+          }
+          awk -v v="## $version" 'old { print } $0 == v { on = 1; next } on && /^## / { old = 1; print }' app/CHANGELOG.md |
+            credits | cut -d' ' -f1,2 > "$RUNNER_TEMP/credited.txt"
+          credits < "$RUNNER_TEMP/notes.md" | while read -r kind who link; do
+            grep -qxF "$kind $who" "$RUNNER_TEMP/credited.txt" && continue
+            case $kind in
+            code) echo "- $who made their first pull request in $link" >> "$RUNNER_TEMP/new-code.md" ;;
+            issue) echo "- $who opened their first issue, $link" >> "$RUNNER_TEMP/new-issue.md" ;;
+            esac
+          done
+          if [ -s "$RUNNER_TEMP/new-code.md" ] || [ -s "$RUNNER_TEMP/new-issue.md" ]; then
+            printf '\n## New contributors\n' >> "$RUNNER_TEMP/notes.md"
+            if [ -s "$RUNNER_TEMP/new-code.md" ]; then
+              printf '\n### Pull requests\n\n' >> "$RUNNER_TEMP/notes.md"
+              cat "$RUNNER_TEMP/new-code.md" >> "$RUNNER_TEMP/notes.md"
+            fi
+            if [ -s "$RUNNER_TEMP/new-issue.md" ]; then
+              printf '\n### Issues\n\n' >> "$RUNNER_TEMP/notes.md"
+              cat "$RUNNER_TEMP/new-issue.md" >> "$RUNNER_TEMP/notes.md"
+            fi
+          fi
+      - name: Create the draft release, or update its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            pre=
+            case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag $pre \
+              --title "Tomoru ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
+  macos:
+    needs: draft
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            app/go.sum
+            engine/asr/go.sum
+      - name: Import the signing certificate
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -base64 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" login.keychain
+      - name: Build what the app ships, and check its licenses
+        run: |
+          scripts/setup.sh darwin-arm64
+          scripts/package-licenses.sh --release-check darwin-arm64
+      - name: Build
+        working-directory: app
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build
+      - name: Upload the installers, update archives and deltas to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! ls app/build/*/update-*.json > /dev/null; then
+            echo "The build wrote no update manifest: is MYGO_UPDATER_PRIVATE_KEY set?"
+            exit 1
+          fi
+          files=$(find app/build -mindepth 2 -maxdepth 2 -type f \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.delta' \))
+          echo "$files"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber $files
+      - name: Keep the checksums, install scripts and update manifest for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-darwin-arm64
+          path: |
+            app/build/SHA256SUMS
+            app/build/*/update-*.json
+            app/build/*/install.sh
+            app/build/*/install.ps1
+          if-no-files-found: error
+          overwrite: true
+
+  windows:
+    needs: draft
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Check out files as they are, with LF line ends, for MSYS2's shell and the license check
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            app/go.sum
+            engine/asr/go.sum
+            engine/shared/go.sum
+            engine/windows/go.sum
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          install: mingw-w64-x86_64-gcc unzip diffutils
+      - name: Build what the app ships, and check its licenses
+        run: |
+          scripts/setup.sh windows-amd64
+          scripts/package-licenses.sh --release-check windows-amd64
+      - name: Build
+        working-directory: app
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build
+      - name: Upload the installers, update archives and deltas to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! ls app/build/*/update-*.json > /dev/null; then
+            echo "The build wrote no update manifest: is MYGO_UPDATER_PRIVATE_KEY set?"
+            exit 1
+          fi
+          files=$(find app/build -mindepth 2 -maxdepth 2 -type f \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.delta' \))
+          echo "$files"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber $files
+      - name: Keep the checksums, install scripts and update manifest for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-windows-amd64
+          path: |
+            app/build/SHA256SUMS
+            app/build/*/update-*.json
+            app/build/*/install.sh
+            app/build/*/install.ps1
+          if-no-files-found: error
+          overwrite: true
+
+  windows-arm64:
+    needs: draft
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Check out files as they are, with LF line ends, for MSYS2's shell and the license check
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            app/go.sum
+            engine/asr/go.sum
+            engine/shared/go.sum
+            engine/windows/go.sum
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          path-type: inherit
+          install: mingw-w64-clang-aarch64-clang unzip diffutils
+      - name: Build what the app ships, and check its licenses
+        run: |
+          scripts/setup.sh windows-arm64
+          scripts/package-licenses.sh --release-check windows-arm64
+      - name: Build
+        working-directory: app
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build
+      - name: Upload the installers, update archives and deltas to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! ls app/build/*/update-*.json > /dev/null; then
+            echo "The build wrote no update manifest: is MYGO_UPDATER_PRIVATE_KEY set?"
+            exit 1
+          fi
+          files=$(find app/build -mindepth 2 -maxdepth 2 -type f \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.delta' \))
+          echo "$files"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber $files
+      - name: Keep the checksums, install scripts and update manifest for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-windows-arm64
+          path: |
+            app/build/SHA256SUMS
+            app/build/*/update-*.json
+            app/build/*/install.sh
+            app/build/*/install.ps1
+          if-no-files-found: error
+          overwrite: true
+
+  linux:
+    needs: draft
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            app/go.sum
+            engine/asr/go.sum
+            engine/shared/go.sum
+            engine/linux/go.sum
+      - name: Install libpulse's and GTK 3's headers and patchelf, for the engine
+        run: sudo apt-get update && sudo apt-get install -y libpulse-dev libgtk-3-dev patchelf
+      - name: Build what the app ships, and check its licenses
+        run: |
+          scripts/setup.sh linux-amd64
+          scripts/package-licenses.sh --release-check linux-amd64
+      - name: Build
+        working-directory: app
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build
+      - name: Upload the installers, update archives and deltas to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! ls app/build/*/update-*.json > /dev/null; then
+            echo "The build wrote no update manifest: is MYGO_UPDATER_PRIVATE_KEY set?"
+            exit 1
+          fi
+          files=$(find app/build -mindepth 2 -maxdepth 2 -type f \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.delta' \))
+          echo "$files"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber $files
+      - name: Keep the checksums, install scripts and update manifest for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-amd64
+          path: |
+            app/build/SHA256SUMS
+            app/build/*/update-*.json
+            app/build/*/install.sh
+            app/build/*/install.ps1
+          if-no-files-found: error
+          overwrite: true
+
+  linux-arm64:
+    needs: draft
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            app/go.sum
+            engine/asr/go.sum
+            engine/shared/go.sum
+            engine/linux/go.sum
+      - name: Install libpulse's and GTK 3's headers and patchelf, for the engine
+        run: sudo apt-get update && sudo apt-get install -y libpulse-dev libgtk-3-dev patchelf
+      - name: Build what the app ships, and check its licenses
+        run: |
+          scripts/setup.sh linux-arm64
+          scripts/package-licenses.sh --release-check linux-arm64
+      - name: Build
+        working-directory: app
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build
+      - name: Upload the installers, update archives and deltas to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! ls app/build/*/update-*.json > /dev/null; then
+            echo "The build wrote no update manifest: is MYGO_UPDATER_PRIVATE_KEY set?"
+            exit 1
+          fi
+          files=$(find app/build -mindepth 2 -maxdepth 2 -type f \( -name '*.dmg' -o -name '*-setup-*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.delta' \))
+          echo "$files"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber $files
+      - name: Keep the checksums, install scripts and update manifest for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-arm64
+          path: |
+            app/build/SHA256SUMS
+            app/build/*/update-*.json
+            app/build/*/install.sh
+            app/build/*/install.ps1
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: [draft, macos, windows, windows-arm64, linux, linux-arm64]
+    if: ${{ !cancelled() && needs.draft.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: shared
+      - name: Upload the merged SHA256SUMS and the install scripts, then the update manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released="$RUNNER_TEMP/released-SHA256SUMS"
+          : > "$released"
+          assets=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if printf '%s\n' "$assets" | grep -qx SHA256SUMS; then
+            gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output "$released" --clobber
+          fi
+          awk -v released="$released" '
+            { sum = $1; name = substr($0, 67) }
+            FILENAME == released { if (!(name in sums)) sums[name] = sum; next }
+            name in sums && sums[name] != sum { print name " has two different SHA-256 sums" > "/dev/stderr"; bad = 1 }
+            { sums[name] = sum }
+            END { if (bad) exit 1; for (name in sums) print sums[name] "  " name }
+          ' shared/*/SHA256SUMS "$released" > "$RUNNER_TEMP/merged-SHA256SUMS"
+          LC_ALL=C sort -k2 "$RUNNER_TEMP/merged-SHA256SUMS" > "$RUNNER_TEMP/SHA256SUMS"
+          cat "$RUNNER_TEMP/SHA256SUMS"
+          files=("$RUNNER_TEMP/SHA256SUMS")
+          for script in install.sh install.ps1; do
+            found=$(find shared -name "$script" | head -n 1)
+            if [ -n "$found" ]; then files+=("$found"); fi
+          done
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber shared/*/*/update-*.json

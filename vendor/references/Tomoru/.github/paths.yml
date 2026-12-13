@@ -1,0 +1,40 @@
+go:
+  - app/**
+  - engine/asr/**
+  - engine/shared/**
+  - engine/windows/**
+  - engine/linux/**
+  - protocol/**
+ui:
+  - app/**
+swift:
+  - engine/mac/**
+  - protocol/**
+text:
+  - "**/*.md"
+  - app/locales/**
+  - protocol/**
+  - .gitignore
+licenses:
+  - third_party/**
+  - scripts/package-licenses.sh
+ci:
+  - scripts/check.sh
+  - scripts/test.sh
+  - .golangci.yml
+  - .github/paths.yml
+  - .github/workflows/checks.yml
+  - .github/workflows/tests.yml
+comments:
+  - "**/*.go"
+  - "**/*.swift"
+  - "**/*.c"
+  - "**/*.h"
+  - "**/*.js"
+  - "**/*.mjs"
+  - "**/*.css"
+  - "**/*.sh"
+  - "**/*.py"
+  - "**/*.yml"
+  - "**/*.yaml"
+  - "**/*.html"

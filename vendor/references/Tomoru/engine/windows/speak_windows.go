@@ -1,0 +1,27 @@
+package main
+
+// #include "engine_windows.h"
+import "C"
+
+import (
+	"log"
+	"path/filepath"
+	"unsafe"
+
+	"tomoru-engine-shared"
+)
+
+func speak(path string) {
+	samples, rate, channels, err := shared.ReadWAV(path)
+	if err != nil {
+		shared.Fail("internal", "speak: %v", err)
+	}
+	log.Printf("speaking %s (%.1f s)", filepath.Base(path), float64(len(samples))/float64(rate*channels))
+	shared.Send(shared.Event{Type: "state", State: "speaking"})
+	if len(samples) == 0 {
+		return
+	}
+	if r := C.tc_play_pcm((*C.int16_t)(unsafe.Pointer(&samples[0])), C.int(len(samples)), C.int(rate), C.int(channels)); r != 0 {
+		shared.Fail("internal", "waveOut: error %d", r)
+	}
+}

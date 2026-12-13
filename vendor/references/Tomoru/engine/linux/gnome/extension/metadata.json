@@ -1,0 +1,8 @@
+{
+  "uuid": "tomoru@acane.dev",
+  "name": "Tomoru",
+  "description": "Lets Tomoru see what GNOME keeps from other apps: where the pointer is, so the subtitles show their controls when you point at them, and the text you select and where, for its Translate button. It reads nothing while Tomoru isn't asking.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "url": "https://github.com/ACAne0320/Tomoru",
+  "version": 2
+}

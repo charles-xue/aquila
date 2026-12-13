@@ -1,0 +1,177 @@
+#!/bin/bash
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/.." && pwd)
+root=${TOMORU_VERIFY_ROOT:-${TMPDIR:-/tmp}/tomoru-verify}
+root=${root%/}
+app="$root/build/darwin-arm64/Tomoru.app"
+exe="$app/Contents/MacOS/Tomoru"
+axbin="$root/ax"
+state="$root/current"
+
+die() { echo "verify-tomoru: $*" >&2; exit 1; }
+run_dir() { [ -f "$state" ] || die "no instance: run launch first"; cat "$state"; }
+pid_of() { cat "$(run_dir)/pid"; }
+alive() { kill -0 "$1" 2>/dev/null; }
+ours() { alive "$1" && [ "$(ps -o comm= -p "$1")" = "$exe" ]; }
+ax() {
+	if [ ! -x "$axbin" ] || [ "$here/verify-tomoru-ax.swift" -nt "$axbin" ]; then
+		mkdir -p "$root" && swiftc -O -o "$axbin" "$here/verify-tomoru-ax.swift" >&2
+	fi
+	"$axbin" "$(pid_of)" "$@"
+}
+evidence() { local d; d="$root/evidence/$(basename "$(run_dir)")"; mkdir -p "$d"; echo "$d"; }
+revision() {
+	git -C "$repo" rev-parse HEAD
+	{
+		git -C "$repo" diff HEAD -- app engine
+		git -C "$repo" ls-files --others --exclude-standard -z -- app engine | (cd "$repo" && xargs -0 shasum)
+	} | shasum | cut -c1-12
+}
+data_dir() { echo "$(run_dir)/home/Library/Application Support/Tomoru"; }
+starts_audio() {
+	case "$1" in
+	Start | "Start translating" | "Try it" | "Try it now" | --start) [ "${TOMORU_VERIFY_AUDIO:-}" = 1 ] || die "\"$1\" starts translating: macOS asks the user for System Audio Recording and sound may play aloud. Ask the user first, then run again with TOMORU_VERIFY_AUDIO=1" ;;
+	esac
+}
+
+cmd=${1:-}; shift || true
+case "$cmd" in
+build)
+	sign=-
+	[ "${1:-}" = --sign ] && sign=$2
+	[ -x "$repo/app/resources/darwin-arm64/bin/llama-server" ] || die "no resources: run scripts/setup.sh first"
+	if [ -f "$state" ] && ours "$(pid_of)"; then die "an instance runs from the build: stop it first"; fi
+	"$repo/scripts/build-engine-mac.sh" >&2
+	"$repo/scripts/build-asr.sh" >&2
+	(cd "$repo/app" && go tool mygo build -debug -sign "$sign" -skip-dmg -o "$root/build")
+	revision > "$root/build/revision"
+	echo "built $app"
+	;;
+launch)
+	[ -x "$exe" ] || die "no build: run build first"
+	if [ -f "$state" ] && ours "$(pid_of)"; then die "instance $(pid_of) is running: stop it first"; fi
+	onboarded=0 lang=en
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--onboarded) onboarded=1; shift ;;
+		--lang) lang=$2; shift 2 ;;
+		--) shift; for a in "$@"; do starts_audio "$a"; done; break ;;
+		*) die "unknown flag $1" ;;
+		esac
+	done
+	id=$(date +%Y%m%d-%H%M%S)
+	dir="$root/runs/$id"
+	mkdir -p "$dir/home/Library/Application Support/Tomoru"
+	mktemp -d /tmp/tv.XXXXXX > "$dir/rt"
+	if [ "$onboarded" = 1 ]; then
+		printf '{"Onboarded":true,"AutoStart":false}\n' > "$dir/home/Library/Application Support/Tomoru/settings.json"
+	fi
+	HOME="$dir/home" XDG_RUNTIME_DIR="$(cat "$dir/rt")" MYGO_LOCALE="$lang" "$exe" "$@" > "$dir/stdout.log" 2>&1 &
+	echo $! > "$dir/pid"
+	echo "$dir" > "$state"
+	for _ in $(seq 1 40); do
+		alive "$(cat "$dir/pid")" || { cat "$dir/stdout.log" >&2; die "the app exited"; }
+		if grep -q ' Tomoru ' "$dir/stdout.log" && ax tree 2>/dev/null | grep -q '^  '; then
+			echo "launched pid $(cat "$dir/pid"), run $id"
+			exit 0
+		fi
+		sleep 0.5
+	done
+	die "not ready after 20 s; see $dir/stdout.log"
+	;;
+doctor)
+	dir=$(run_dir); pid=$(pid_of)
+	alive "$pid" || die "pid $pid is not running"
+	ours "$pid" || die "pid $pid is $(ps -o comm= -p "$pid"), not our build"
+	echo "process: $pid $exe"
+	echo "home:    $dir/home"
+	echo "version: $(grep -m1 ' Tomoru ' "$dir/stdout.log" | sed 's/.* Tomoru //') (app/mygo.json: $(sed -n 's/.*"version": "\(.*\)".*/\1/p' "$repo/app/mygo.json"))"
+	if [ "$(cat "$root/build/revision")" = "$(revision)" ]; then
+		echo "build:   current ($(head -1 "$root/build/revision"))"
+	else
+		echo "build:   STALE: app/ or engine/ changed since the build; stop, build, launch again"
+	fi
+	ax tree >/dev/null || die "accessibility can't read the app"
+	echo "windows: $(ax tree | grep '^AXWindow' | sed 's/AXWindow name=//' | paste -sd, -)"
+	;;
+press)
+	[ "${1:-}" = "Open at login" ] && die "Open at login would register this build as a login item of the user's account"
+	starts_audio "${1:-}"
+	ax press "$@"
+	;;
+tree | tray) ax "$cmd" "$@" ;;
+type)
+	[ $# -ge 2 ] || die "type <field> <text> [window]"
+	ax focus "$1" "${3:-}" AXTextField
+	ax activate || die "Tomoru did not come to the front: not typing into another app"
+	saved=$(pbpaste 2>/dev/null || true)
+	printf %s "$2" | pbcopy
+	osascript -e 'tell application "System Events"' -e 'keystroke "a" using command down' -e 'keystroke "v" using command down' -e 'end tell'
+	sleep 0.2
+	printf %s "$saved" | pbcopy
+	echo "typed into $1"
+	;;
+pick)
+	[ $# -ge 1 ] || die "pick <item> [item...]"
+	sleep 0.3
+	ax front || die "Tomoru is not the frontmost app: not typing into another"
+	n=$#; i=0
+	for item in "$@"; do
+		i=$((i + 1))
+		key=36; [ $i -lt $n ] && key=124
+		osascript -e "tell application \"System Events\"" -e "keystroke \"$item\"" -e "delay 0.2" -e "key code $key" -e "end tell"
+		sleep 0.3
+	done
+	echo "picked $*"
+	;;
+shot)
+	[ $# -ge 1 ] || die "shot <name> [window]"
+	d=$(evidence)
+	screencapture -x -R "$(ax frame "${2:-}")" "$d/$1.png"
+	ax tree "${2:-}" > "$d/$1.ax.txt"
+	printf '%s\n%s\n' "$d/$1.png" "$d/$1.ax.txt"
+	;;
+settings) cat "$(data_dir)/settings.json"; echo ;;
+data) data_dir ;;
+log) cat "$(run_dir)/home/Library/Logs/Tomoru/tomoru.log" ;;
+stop)
+	[ -f "$state" ] || { echo "nothing to stop"; exit 0; }
+	dir=$(run_dir); pid=$(cat "$dir/pid")
+	if ours "$pid"; then
+		kill "$pid"
+		for _ in $(seq 1 20); do alive "$pid" || break; sleep 0.5; done
+		alive "$pid" && kill -9 "$pid"
+	fi
+	pkill -f "^$app/Contents/" 2>/dev/null || true
+	rm -rf "$(cat "$dir/rt")" "$dir"
+	rm -f "$state"
+	echo "stopped; evidence stays in $root/evidence/$(basename "$dir")"
+	;;
+*) cat >&2 <<'USAGE'
+Drives the real Tomoru on macOS as a user does, through accessibility, with its own HOME, so the
+user's Tomoru and Tomoru Dev are untouched. State: $TOMORU_VERIFY_ROOT (default $TMPDIR/tomoru-verify).
+Needs scripts/setup.sh once, and Accessibility (and Screen Recording for shots) for the terminal.
+
+verify-tomoru build [--sign ID]          a debug Tomoru.app of the working tree (default: ad hoc)
+verify-tomoru launch [--onboarded] [--lang L] [-- app args]
+verify-tomoru doctor                     is the running instance ours, current and reachable
+verify-tomoru tree [window]              the accessibility tree
+verify-tomoru press <name> [window] [role]
+verify-tomoru pick <item> [item...]      choose in the native menu that press just opened
+verify-tomoru type <field> <text> [window]  replace a text field's text (pasted)
+verify-tomoru tray                       click the menu bar icon (opens the panel)
+verify-tomoru shot <name> [window]       screenshot + tree into the evidence directory
+verify-tomoru settings                   the instance's settings.json
+verify-tomoru data                       the instance's data directory (settings, scenes, history)
+verify-tomoru log                        the instance's tomoru.log
+verify-tomoru stop                       quit the instance and remove its data; evidence stays; run it after every run
+
+Windows by part of their title: Settings, Welcome (the guide), Tomoru (the panel). Names are matched
+exactly as tree prints them; pass the role when a name is shared. Proof is a shot before and after
+the action and the saved settings, never an edited settings.json. Judge the overlay with another
+app in front.
+USAGE
+	exit 2 ;;
+esac
