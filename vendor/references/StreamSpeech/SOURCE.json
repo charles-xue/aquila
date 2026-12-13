@@ -1,0 +1,8 @@
+{
+  "name": "StreamSpeech",
+  "source": "https://github.com/ictnlp/StreamSpeech",
+  "branch": "main",
+  "synced_via": "git clone --depth 1 (GitHub)",
+  "file_count": 1914,
+  "note": "Read-only upstream reference. Binary/large release assets omitted where trimmed."
+}
