@@ -4,6 +4,7 @@ FastAPI server with cloud and offline translation support
 """
 import asyncio
 import json
+import os
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,7 +13,9 @@ from pydantic import BaseModel
 
 from aquila.infrastructure.translators import CloudTranslator, OfflineTranslator
 from aquila.infrastructure.tts import tts_manager
-from aquila_api.config import WEB_DIR
+from aquila.infrastructure.storage import SQLiteHistoryStore, SQLiteGlossaryStore
+from aquila_api.config import WEB_DIR, DATA_DIR
+from aquila_api.rooms import RoomManager, conference_socket
 
 
 # Request model
@@ -42,9 +45,34 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize translators
-cloud_translator = CloudTranslator(provider="mymemory")
+# Initialize translators. AQUILA_CLOUD_PROVIDER selects the real backend;
+# credentials come from env vars and missing ones fall back to keyless MyMemory.
+CLOUD_PROVIDER = (os.environ.get("AQUILA_CLOUD_PROVIDER") or "mymemory").strip().lower()
+cloud_translator = CloudTranslator(provider=CLOUD_PROVIDER)
 offline_translator = OfflineTranslator()
+
+# Persistence: translation history + per-language-pair glossary.
+history_store = SQLiteHistoryStore(DATA_DIR / "history.sqlite3")
+glossary_store = SQLiteGlossaryStore(DATA_DIR / "glossary.sqlite3")
+
+
+async def _translate_with_extras(text: str, source_lang: str, target_lang: str, mode: str):
+    """Apply glossary masking, translate, restore terms, and record history."""
+    masked, placeholders = glossary_store.apply(text, source_lang, target_lang)
+    translator = _select_translator(mode)
+    raw = await translator.translate(masked, source_lang, target_lang)
+    translated = glossary_store.restore(raw, placeholders)
+    history_store.add(source_lang, target_lang, text, translated, mode, CLOUD_PROVIDER)
+    return translated
+
+
+# Bidirectional conference room manager (uses the same translation pipeline).
+room_manager = RoomManager(_translate_with_extras)
+
+
+def _select_translator(mode: str):
+    """Pick the translator instance for a mode."""
+    return offline_translator if mode == "offline" else cloud_translator
 
 
 @app.get("/")
@@ -79,17 +107,16 @@ async def translate_text(request: TranslateRequest):
         target_lang: Target language code
         mode: "cloud" or "offline"
     """
-    if request.mode == "offline":
-        result = await offline_translator.translate(request.text, request.source_lang, request.target_lang)
-    else:
-        result = await cloud_translator.translate(request.text, request.source_lang, request.target_lang)
-    
+    result = await _translate_with_extras(
+        request.text, request.source_lang, request.target_lang, request.mode
+    )
     return {"translated": result}
 
 
-def _select_translator(mode: str):
-    """Pick the translator instance for a mode."""
-    return offline_translator if mode == "offline" else cloud_translator
+@app.websocket("/ws/conference")
+async def websocket_conference(websocket: WebSocket):
+    """双向同传房间：两人各戴一端，按各自目标语言实时互译。"""
+    await conference_socket(websocket, room_manager)
 
 
 @app.websocket("/ws/translate")
@@ -163,8 +190,8 @@ async def websocket_translate(websocket: WebSocket):
                 continue
 
             try:
-                translated = await translator.translate(
-                    text_chunk, cfg["source_lang"], cfg["target_lang"]
+                translated = await _translate_with_extras(
+                    text_chunk, cfg["source_lang"], cfg["target_lang"], cfg["mode"]
                 )
                 await websocket.send_json({
                     "type": "translation",
@@ -189,6 +216,62 @@ async def websocket_translate(websocket: WebSocket):
             await websocket.close()
         except Exception:
             pass
+
+
+# ============ History API ============
+
+@app.get("/history")
+async def get_history(limit: int = 50, offset: int = 0):
+    """查询翻译历史（最新在前）。"""
+    return {"items": history_store.list(limit=limit, offset=offset)}
+
+
+@app.delete("/history")
+async def clear_history():
+    """清空翻译历史。"""
+    return {"deleted": history_store.clear()}
+
+
+# ============ Glossary API ============
+
+class GlossaryTerm(BaseModel):
+    source: str
+    target: str
+    source_lang: str = "en"
+    target_lang: str = "zh"
+
+
+@app.get("/glossary")
+async def get_glossary(source_lang: str | None = None, target_lang: str | None = None):
+    """查询术语表，可按语言对过滤。"""
+    return {"items": glossary_store.list(source_lang, target_lang)}
+
+
+@app.post("/glossary")
+async def add_glossary_term(term: GlossaryTerm):
+    """新增术语（同一原文+译文+语言对去重）。"""
+    try:
+        row = glossary_store.add(
+            term.source, term.target, term.source_lang, term.target_lang
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"term": row}
+
+
+@app.delete("/glossary/{term_id}")
+async def delete_glossary_term(term_id: int):
+    """删除术语。"""
+    if not glossary_store.delete(term_id):
+        raise HTTPException(status_code=404, detail="术语不存在")
+    return {"deleted": term_id}
+
+
+@app.post("/glossary/reload")
+async def reload_glossary():
+    """重新加载术语掩码（外部改库后手动触发）。"""
+    glossary_store._load_masks()
+    return {"ok": True, "count": len(glossary_store.list())}
 
 
 # ============ TTS API Endpoints ============

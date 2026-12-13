@@ -38,8 +38,9 @@ class CloudTranslator(BaseTranslator):
             provider: Translation service provider
                 - "mymemory": MyMemory free API (default, no key needed)
                 - "google": Google Translate
-                - "aliyun": Alibaba Cloud
-                - "baidu": Baidu Translate
+                - "aliyun": Alibaba Cloud (env AQUILA_ALIYUN_AK_ID/SECRET)
+                - "baidu": Baidu Translate (env AQUILA_BAIDU_APPID/SECRET)
+                - "doubao": Volcengine Ark (env AQUILA_DOUBAO_API_KEY)
         """
         self.provider = provider
         self._translator = None
@@ -78,6 +79,8 @@ class CloudTranslator(BaseTranslator):
             return await self._aliyun_translate(text, source_lang, target_lang)
         elif self.provider == "baidu":
             return await self._baidu_translate(text, source_lang, target_lang)
+        elif self.provider == "doubao":
+            return await self._doubao_translate(text, source_lang, target_lang)
         else:
             return text
 
@@ -137,20 +140,31 @@ class CloudTranslator(BaseTranslator):
             return text
 
     async def _aliyun_translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """
-        Aliyun Machine Translation API
-        Docs: https://help.aliyun.com/document_detail/158244.html
-        """
-        # Fallback to MyMemory for now
-        return await self._mymemory_translate(text, source_lang, target_lang)
+        """阿里机器翻译：有凭证走真实 API，否则降级 MyMemory（零配置可用）。"""
+        try:
+            from .cloud_providers import aliyun_translate
+            return await aliyun_translate(text, source_lang, target_lang)
+        except Exception as e:
+            print(f"Aliyun 翻译不可用，降级 MyMemory: {e}")
+            return await self._mymemory_translate(text, source_lang, target_lang)
 
     async def _baidu_translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """
-        Baidu Translation API
-        Docs: https://fanyi-api.baidu.com/doc/21
-        """
-        # Fallback to MyMemory for now
-        return await self._mymemory_translate(text, source_lang, target_lang)
+        """百度翻译：有凭证走真实 API，否则降级 MyMemory（零配置可用）。"""
+        try:
+            from .cloud_providers import baidu_translate
+            return await baidu_translate(text, source_lang, target_lang)
+        except Exception as e:
+            print(f"Baidu 翻译不可用，降级 MyMemory: {e}")
+            return await self._mymemory_translate(text, source_lang, target_lang)
+
+    async def _doubao_translate(self, text: str, source_lang: str, target_lang: str) -> str:
+        """豆包（火山方舟）：有凭证走真实 API，否则降级 MyMemory。"""
+        try:
+            from .cloud_providers import doubao_translate
+            return await doubao_translate(text, source_lang, target_lang)
+        except Exception as e:
+            print(f"Doubao 翻译不可用，降级 MyMemory: {e}")
+            return await self._mymemory_translate(text, source_lang, target_lang)
 
     async def translate_stream(self, text_stream: AsyncGenerator[str, None],
                                 source_lang: str, target_lang: str) -> AsyncGenerator[str, None]:

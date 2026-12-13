@@ -261,6 +261,74 @@
             color: #667eea;
         }
 
+        /* Tabs & feature panels */
+        .tabs {
+            display: flex;
+            background: #eef0f5;
+        }
+        .tabs button {
+            flex: 1;
+            padding: 14px 8px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            border-bottom: 3px solid transparent;
+        }
+        .tabs button.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            background: white;
+            font-weight: 600;
+        }
+        .panel { display: none; padding: 20px; }
+        .panel.active { display: block; }
+        .panel h3 { font-size: 15px; margin-bottom: 12px; color: #444; }
+        .field-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+            align-items: center;
+        }
+        .field-row input {
+            padding: 9px 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .field-row input.grow { flex: 1; min-width: 120px; }
+        .mini-btn {
+            padding: 9px 16px;
+            border: none;
+            border-radius: 8px;
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .mini-btn.ghost { background: #e9ecef; color: #555; }
+        .mini-btn.danger { background: #ff4757; }
+        .list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        .list-item .del {
+            border: none; background: none; color: #ff4757; cursor: pointer; font-size: 16px;
+        }
+        .list-item .muted { color: #888; font-size: 12px; }
+        .room-line { padding: 8px 12px; margin-bottom: 6px; border-radius: 8px; background: #f1f3f4; font-size: 14px; }
+        .room-line b { color: #667eea; }
+        .empty { color: #999; font-size: 13px; text-align: center; padding: 20px; }
+
         /* Responsive */
         @media (max-width: 600px) {
             .controls {
@@ -351,6 +419,14 @@
             </div>
         </div>
 
+        <div class="tabs">
+            <button id="tabTranslate" class="active" onclick="switchTab('translate')">💬 翻译</button>
+            <button id="tabConference" onclick="switchTab('conference')">🎧 同传房间</button>
+            <button id="tabGlossary" onclick="switchTab('glossary')">📖 术语表</button>
+            <button id="tabHistory" onclick="switchTab('history')">🕘 历史</button>
+        </div>
+
+        <div id="panelTranslate" class="panel active">
         <div data-page-node-id="rdVXXVJpyCWICI02cdL3kW" class="chat-area">
             <div data-page-node-id="i1KLfNPHxK2EIrunLBOXSX" class="messages" id="messages">
                 <div data-page-node-id="igaNSFglOTft6eLZj9fH6a" class="message original">
@@ -372,6 +448,51 @@
                     <span data-page-node-id="r0B2JROAP754vorZFk1Bpt"><!--pnid:2S5ncpYO3LdLMvbxfoLLGD-->🎤</span>
                 </button>
             </div>
+        </div>
+        </div><!-- /panelTranslate -->
+
+        <!-- 同传房间 -->
+        <div id="panelConference" class="panel">
+            <h3>双人同传 · 两人加入同一房间，各自听到对方的语言</h3>
+            <div class="field-row">
+                <input id="confRoom" class="grow" placeholder="房间号 (如 demo-1)" value="demo-1">
+                <input id="confName" class="grow" placeholder="你的昵称" value="我">
+            </div>
+            <div class="field-row">
+                <label>我说 <select id="confSource"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
+                <label>对方听到 <select id="confTarget"><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option></select></label>
+                <button class="mini-btn" id="confJoinBtn" onclick="confJoin()">加入房间</button>
+                <button class="mini-btn ghost" onclick="confLeave()">离开</button>
+            </div>
+            <div id="confMembers" class="room-line">未加入房间</div>
+            <div id="confLines" class="list" style="height:260px"></div>
+            <div class="field-row" style="margin-top:12px">
+                <input id="confInput" class="grow" placeholder="说点什么，对方会听到译文…" onkeypress="if(event.key==='Enter')confSend()">
+                <button class="mini-btn" onclick="confSend()">发送</button>
+            </div>
+        </div>
+
+        <!-- 术语表 -->
+        <div id="panelGlossary" class="panel">
+            <h3>专业术语一致性 · 翻译时自动替换</h3>
+            <div class="field-row">
+                <input id="glossSrc" class="grow" placeholder="原文术语 (如 模型)">
+                <input id="glossDst" class="grow" placeholder="期望译文 (如 Model)">
+                <select id="glossFrom"><option value="zh">中文</option><option value="en">English</option></select>
+                <select id="glossTo"><option value="en">English</option><option value="zh">中文</option></select>
+                <button class="mini-btn" onclick="glossAdd()">添加</button>
+            </div>
+            <div id="glossList" class="list"></div>
+        </div>
+
+        <!-- 历史 -->
+        <div id="panelHistory" class="panel">
+            <h3>翻译历史 · 最近 50 条</h3>
+            <div class="field-row">
+                <button class="mini-btn ghost" onclick="historyRefresh()">刷新</button>
+                <button class="mini-btn danger" onclick="historyClear()">清空</button>
+            </div>
+            <div id="historyList" class="list"></div>
         </div>
     </div>
 
@@ -845,6 +966,140 @@
             sendWSConfig();
         };
         document.getElementById('targetLang').onchange = sendWSConfig;
+
+        // ============ Tab switching ============
+        function switchTab(name) {
+            ['translate', 'conference', 'glossary', 'history'].forEach(n => {
+                document.getElementById('panel' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('active', n === name);
+                document.getElementById('tab' + n.charAt(0).toUpperCase() + n.slice(1)).classList.toggle('active', n === name);
+            });
+            if (name === 'glossary') glossLoad();
+            if (name === 'history') historyRefresh();
+        }
+
+        // ============ Conference (bidirectional interpreting) ============
+        let confWs = null;
+        function confJoin() {
+            if (confWs && confWs.readyState === WebSocket.OPEN) { updateStatus('已在房间中', 'success'); return; }
+            const room = document.getElementById('confRoom').value.trim() || 'demo-1';
+            const name = document.getElementById('confName').value.trim() || '匿名';
+            const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            confWs = new WebSocket(`${proto}//${location.host}/ws/conference`);
+            confWs.onopen = () => {
+                confWs.send(JSON.stringify({
+                    type: 'join', room, name,
+                    source_lang: document.getElementById('confSource').value,
+                    target_lang: document.getElementById('confTarget').value,
+                    mode: currentMode
+                }));
+                document.getElementById('confJoinBtn').textContent = '已加入 ✓';
+                updateStatus(`已加入房间 ${room}`, 'success');
+            };
+            confWs.onmessage = (e) => {
+                const d = JSON.parse(e.data);
+                if (d.type === 'joined') {
+                    document.getElementById('confMembers').innerHTML = `房间 <b>${d.room}</b> · 你：${d.you.name}`;
+                } else if (d.type === 'presence') {
+                    document.getElementById('confMembers').innerHTML = '成员：' +
+                        d.members.map(m => `${m.name} (${m.source_lang}→${m.target_lang})`).join(' · ');
+                } else if (d.type === 'interpretation') {
+                    const line = document.createElement('div');
+                    line.className = 'room-line';
+                    line.innerHTML = `<b>${d.from}</b> 说：${escapeHtml(d.original)}<br>→ 译文：${escapeHtml(d.translated)}`;
+                    document.getElementById('confLines').appendChild(line);
+                    document.getElementById('confLines').scrollTop = document.getElementById('confLines').scrollHeight;
+                    speakText(d.translated);
+                } else if (d.type === 'error') {
+                    updateStatus(d.message, 'error');
+                }
+            };
+            confWs.onclose = () => {
+                document.getElementById('confJoinBtn').textContent = '加入房间';
+                document.getElementById('confMembers').textContent = '连接已断开';
+            };
+        }
+        function confLeave() {
+            if (confWs) { confWs.close(); confWs = null; }
+            document.getElementById('confMembers').textContent = '未加入房间';
+        }
+        function confSend() {
+            const input = document.getElementById('confInput');
+            const text = input.value.trim();
+            if (!text) return;
+            if (!confWs || confWs.readyState !== WebSocket.OPEN) { updateStatus('请先加入房间', 'error'); return; }
+            confWs.send(JSON.stringify({ type: 'text', text }));
+            input.value = '';
+        }
+        function escapeHtml(s) {
+            const div = document.createElement('div');
+            div.textContent = s || '';
+            return div.innerHTML;
+        }
+
+        // ============ Glossary ============
+        async function glossLoad() {
+            try {
+                const res = await fetch('/glossary');
+                const data = await res.json();
+                const list = document.getElementById('glossList');
+                list.innerHTML = '';
+                if (!data.items.length) { list.innerHTML = '<div class="empty">暂无术语</div>'; return; }
+                data.items.forEach(t => {
+                    const row = document.createElement('div');
+                    row.className = 'list-item';
+                    row.innerHTML = `<span>${escapeHtml(t.source)} → <b>${escapeHtml(t.target)}</b> <span class="muted">(${t.source_lang}→${t.target_lang})</span></span>`;
+                    const del = document.createElement('button');
+                    del.className = 'del'; del.textContent = '×'; del.title = '删除';
+                    del.onclick = async () => { await fetch('/glossary/' + t.id, { method: 'DELETE' }); glossLoad(); };
+                    row.appendChild(del);
+                    list.appendChild(row);
+                });
+            } catch (e) { updateStatus('加载术语表失败', 'error'); }
+        }
+        async function glossAdd() {
+            const src = document.getElementById('glossSrc').value.trim();
+            const dst = document.getElementById('glossDst').value.trim();
+            if (!src || !dst) { updateStatus('请填写原文和译文', 'error'); return; }
+            const body = {
+                source: src, target: dst,
+                source_lang: document.getElementById('glossFrom').value,
+                target_lang: document.getElementById('glossTo').value
+            };
+            try {
+                await fetch('/glossary', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+                document.getElementById('glossSrc').value = ''; document.getElementById('glossDst').value = '';
+                await fetch('/glossary/reload', { method: 'POST' });
+                glossLoad();
+                updateStatus('术语已添加并生效', 'success');
+            } catch (e) { updateStatus('添加术语失败', 'error'); }
+        }
+
+        // ============ History ============
+        async function historyRefresh() {
+            try {
+                const res = await fetch('/history?limit=50');
+                const data = await res.json();
+                const list = document.getElementById('historyList');
+                list.innerHTML = '';
+                if (!data.items.length) { list.innerHTML = '<div class="empty">暂无历史</div>'; return; }
+                data.items.forEach(h => {
+                    const row = document.createElement('div');
+                    row.className = 'list-item';
+                    row.style.flexDirection = 'column';
+                    row.style.alignItems = 'flex-start';
+                    const t = new Date(h.created_at * 1000).toLocaleString();
+                    row.innerHTML = `<div class="muted">${escapeHtml(t)} · ${h.source_lang}→${h.target_lang} · ${h.mode}${h.provider && h.provider !== 'mymemory' ? ' · ' + escapeHtml(h.provider) : ''}</div>
+                        <div>${escapeHtml(h.original)}</div>
+                        <div style="color:#667eea">→ ${escapeHtml(h.translated)}</div>`;
+                    list.appendChild(row);
+                });
+            } catch (e) { updateStatus('加载历史失败', 'error'); }
+        }
+        async function historyClear() {
+            if (!confirm('确定清空全部翻译历史？')) return;
+            await fetch('/history', { method: 'DELETE' });
+            historyRefresh();
+        }
     </script>
 </body>
 </html>

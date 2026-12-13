@@ -8,9 +8,12 @@
 - **语音识别**：使用 Web Speech API 实现实时语音识别
 - **语音合成**：翻译结果自动语音播报
 - **双模式支持**：
-  - 云端翻译：豆包/阿里云/百度翻译 API
+  - 云端翻译：豆包/阿里云/百度翻译 API（填凭证走真实接口，未配置自动降级 MyMemory，零配置可用）
   - 离线翻译：Argos Translate 本地模型
 - **WebSocket 实时通信**：低延迟的双向通信
+- **双向同传房间**（`/ws/conference`）：两人加入同一房间，各自设定源/目标语言，一方说话后按对方语言实时互译并播报，附双语会话记录
+- **专业术语表**：按语言对配置「原文→期望译文」，翻译时用掩码占位保证术语不被模型改写，SQLite 持久化
+- **翻译历史**：每次翻译自动入库，可查询/清空（前端「历史」标签页）
 
 ## 快速开始
 
@@ -113,6 +116,25 @@ pip install -r requirements.txt
 ```
 
 首次使用时会自动下载语言包（约 100-200MB/语言对）。
+
+## 新增 API
+
+| 接口 | 说明 |
+|------|------|
+| `GET /history?limit=&offset=` | 翻译历史（最新在前） |
+| `DELETE /history` | 清空历史 |
+| `GET /glossary?source_lang=&target_lang=` | 查询术语表 |
+| `POST /glossary` | 新增术语 `{source, target, source_lang, target_lang}` |
+| `DELETE /glossary/{id}` | 删除术语 |
+| `POST /glossary/reload` | 重新加载术语掩码 |
+| `WS /ws/conference` | 双向同传房间：首帧 `{type:join, room, name, source_lang, target_lang, mode}`，随后 `{type:text, text}` |
+
+## 运行测试
+
+```bash
+.venv/Scripts/python.exe -m unittest discover -s packages/core/aquila/tests -v
+.venv/Scripts/python.exe -m unittest discover -s apps/server/tests -v
+```
 
 ## 技术栈
 
