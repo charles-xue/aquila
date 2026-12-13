@@ -6,7 +6,8 @@
 
 - **流式翻译**：边说边译，不等对方说完就输出
 - **语音识别**：使用 Web Speech API 实现实时语音识别
-- **语音合成**：翻译结果自动语音播报
+- **语音合成**：翻译结果自动语音播报；默认 **Edge 神经语音**（微软 Edge 神经网络音色，免费、免密钥、高拟人，借鉴自 Sirius 项目），另可选火山/阿里云百炼 CosyVoice/百度/Azure 或浏览器自带
+- **翻译缓存 + 重试**：热词缓存命中即时返回，上游抖动自动重试并限流，缓解 MyMemory 免费额度与延迟
 - **双模式支持**：
   - 云端翻译：豆包/阿里云/百度翻译 API（填凭证走真实接口，未配置自动降级 MyMemory，零配置可用）
   - 离线翻译：Argos Translate 本地模型
@@ -68,7 +69,7 @@ Aquila/
 │   ├── domain/                  # 领域层：BaseTranslator / BaseTTS 抽象
 │   └── infrastructure/          # 基础设施层：translators + tts 实现
 ├── data/                        # 运行时数据（git 忽略）
-├── vendor/                      # 上游第三方源码（只读占位）
+├── vendor/                      # 只读参考源码（RealtimeSTT、whisper_streaming 等，见 vendor/README.md）
 ├── scripts/                     # 跨平台启动脚本
 ├── docs/                        # 设计文档
 ├── requirements.txt             # 顶层统一依赖
@@ -79,27 +80,14 @@ Aquila/
 
 ## 接入真实翻译 API
 
-### 阿里云机器翻译
+全部通过环境变量注入（不写入代码、不入库），详见下方「安全与云端配置」表：
 
-1. 注册阿里云账号并开通机器翻译服务
-2. 获取 AccessKey
-3. 在 `cloud_translator.py` 中配置：
+- **阿里云**：设 `AQUILA_CLOUD_PROVIDER=aliyun` + `AQUILA_ALIYUN_AK_ID` / `AQUILA_ALIYUN_AK_SECRET`
+- **百度**：设 `AQUILA_CLOUD_PROVIDER=baidu` + `AQUILA_BAIDU_APPID` / `AQUILA_BAIDU_SECRET`
+- **豆包（火山方舟）**：设 `AQUILA_CLOUD_PROVIDER=doubao` + `AQUILA_DOUBAO_API_KEY`（OpenAI 兼容接口，可选 endpoint/model）
 
-```python
-# TODO: 填写你的 AccessKey
-access_key_id = "YOUR_ACCESS_KEY_ID"
-access_key_secret = "YOUR_ACCESS_KEY_SECRET"
-```
-
-### 百度翻译
-
-1. 注册百度翻译开放平台账号
-2. 创建应用获取 App ID 和密钥
-3. 在 `cloud_translator.py` 中配置
-
-### 豆包/字节跳动
-
-联系字节跳动获取 API 接入权限。
+未配置凭证或请求失败时自动降级到 MyMemory（免费公共接口），零配置即可使用。
+音频合成推荐直接用 `edge` provider（免费、免密钥、神经网络音色）；需要云厂商音色时再按请求传凭证。
 
 ## 启用离线翻译
 
@@ -127,7 +115,24 @@ pip install -r requirements.txt
 | `POST /glossary` | 新增术语 `{source, target, source_lang, target_lang}` |
 | `DELETE /glossary/{id}` | 删除术语 |
 | `POST /glossary/reload` | 重新加载术语掩码 |
+| `GET /health` | 健康检查与运行时能力快照（provider / 缓存 / TTS 列表） |
+| `GET /offline/status` | 离线模型初始化状态（idle/initializing/ready/error） |
+| `POST /offline/init?background=true` | 后台初始化离线模型（不阻塞事件循环） |
+| `GET /cache/stats` · `POST /cache/clear` | 查看 / 清空翻译缓存 |
+| `GET /tts/providers` · `GET /tts/voices?provider=edge` | TTS 服务商与音色（默认 `edge`，免费免密钥） |
 | `WS /ws/conference` | 双向同传房间：首帧 `{type:join, room, name, source_lang, target_lang, mode}`，随后 `{type:text, text}` |
+
+## 安全与云端配置
+
+| 环境变量 | 作用 | 默认 |
+| --- | --- | --- |
+| `AQUILA_CLOUD_PROVIDER` | `mymemory`（零配置）/ `aliyun` / `baidu` / `doubao` | `mymemory` |
+| `AQUILA_ALIYUN_AK_ID` / `AQUILA_ALIYUN_AK_SECRET` | 阿里机器翻译凭证；缺任一会自动降级 MyMemory | 空 |
+| `AQUILA_BAIDU_APPID` / `AQUILA_BAIDU_SECRET` | 百度翻译凭证 | 空 |
+| `AQUILA_DOUBAO_API_KEY` / `AQUILA_DOUBAO_ENDPOINT` / `AQUILA_DOUBAO_MODEL` | 豆包（火山方舟）OpenAI 兼容接口 | 空 |
+| `AQUILA_CACHE_SIZE` / `AQUILA_TRANSLATE_RETRIES` | 翻译缓存容量与重试次数 | `512` / `2` |
+| `AQUILA_CORS_ORIGINS` | 允许的前端来源，逗号分隔；显式 `*` 才放开所有来源 | 仅 localhost:8002 |
+| `AQUILA_API_TOKEN` | 设置后 `/translate`、`/languages`、`/tts*` 与 `/ws/translate` 需携带令牌（`X-Aquila-Token` / Bearer / `?token=`）；静态页面保持开放 | 空（本机零配置） |
 
 ## 运行测试
 
@@ -138,13 +143,15 @@ pip install -r requirements.txt
 
 ## 技术栈
 
-- **后端**：Python + FastAPI + WebSocket
-- **前端**：HTML5 + CSS3 + JavaScript
-- **语音识别**：Web Speech API
-- **语音合成**：Web Speech API
+- **后端**：Python + FastAPI + WebSocket + SQLite（历史/术语持久化）
+- **前端**：HTML5 + CSS3 + 原生 JavaScript（单页，无构建步骤）
+- **语音识别**：Web Speech API（浏览器端）
+- **语音合成**：6 个 provider —— `webspeech`（浏览器端）、`edge`（微软神经语音，**免费免密钥**）、火山/阿里云/百度/Azure（按请求传凭证）
 - **翻译**：
-  - 云端：阿里云/百度/豆包 API
+  - 云端：MyMemory（零配置默认）/ 阿里云 / 百度 / 豆包，经 `ResilientTranslator` 包装提供 LRU 缓存 + 重试 + 并发上限
   - 离线：Argos Translate (OpenNMT)
+- **安全**：可选 API Token（Header/Bearer/Query）+ 严格 CORS 白名单，默认仅本机可访问
+- **参考源码**：`vendor/references/`、`vendor/*`（上游只读，见 `vendor/README.md`）
 
 ## 延迟优化建议
 

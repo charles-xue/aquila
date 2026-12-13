@@ -1,15 +1,10 @@
-# FastAPI and web server
-fastapi>=0.100.0
-uvicorn>=0.23.0
-python-socketio>=5.9.0
+# Core web stack (pinned to compatible releases for reproducible setups)
+fastapi>=0.100,<1
+uvicorn>=0.23,<1
+httpx>=0.24,<1
 
-# HTTP client for API calls
-httpx>=0.24.0
+# Free, keyless neural TTS (Microsoft Edge read-aloud; no API key needed)
+edge-tts>=7.0,<8
 
-# Argos Translate (offline translation)
-# Uncomment to enable offline translation:
-# argostranslate>=1.8.0
-
-# For production
-# python-jose[cryptography]>=3.3.0
-# passlib[bcrypt]>=1.7.4
+# Offline translation (optional — uncomment to enable, ~100-200MB per language pair)
+# argostranslate>=1.8,<2

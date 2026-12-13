@@ -1,184 +1,146 @@
 """
-Cloud translator - supports multiple cloud translation APIs
-豆包/阿里云/百度翻译
+Cloud translator - supports multiple cloud translation APIs.
+ Providers: mymemory (keyless default), google, aliyun, baidu, doubao.
+
+Connection reuse lives here (one httpx.AsyncClient per event loop); caching,
+retry and concurrency limiting live in the ResilientTranslator decorator so
+there is exactly ONE cache layer — glossary invalidation can then clear it
+without stale entries surviving in a second cache.
 """
-from typing import AsyncGenerator
-from aquila.domain import BaseTranslator
 import asyncio
+import logging
+from typing import AsyncGenerator
+
 import httpx
 
+from aquila.domain import BaseTranslator
+
+logger = logging.getLogger(__name__)
 
 # Language code mapping for MyMemory
 LANG_MAP = {
-    "zh": "zh-CN",
-    "en": "en",
-    "ja": "ja",
-    "ko": "ko",
-    "fr": "fr",
-    "de": "de",
-    "es": "es",
-    "ru": "ru",
-    "ar": "ar",
-    "it": "it",
-    "pt": "pt",
+    "zh": "zh-CN", "en": "en", "ja": "ja", "ko": "ko", "fr": "fr",
+    "de": "de", "es": "es", "ru": "ru", "ar": "ar", "it": "it", "pt": "pt",
 }
 
 
 class CloudTranslator(BaseTranslator):
-    """
-    Cloud translator wrapper
-    Supports multiple providers: mymemory, google, aliyun, baidu
-    """
+    """Cloud translator wrapper with per-loop HTTP connection reuse."""
 
     def __init__(self, provider: str = "mymemory"):
-        """
-        Initialize cloud translator
-
-        Args:
-            provider: Translation service provider
-                - "mymemory": MyMemory free API (default, no key needed)
-                - "google": Google Translate
-                - "aliyun": Alibaba Cloud (env AQUILA_ALIYUN_AK_ID/SECRET)
-                - "baidu": Baidu Translate (env AQUILA_BAIDU_APPID/SECRET)
-                - "doubao": Volcengine Ark (env AQUILA_DOUBAO_API_KEY)
-        """
         self.provider = provider
         self._translator = None
+        self._client = None
+        self._client_loop = None
         self._setup_provider()
 
     def _setup_provider(self):
-        """Setup provider-specific configuration"""
         if self.provider == "google":
             try:
                 from googletrans import Translator
                 self._translator = Translator()
             except Exception as e:
-                print(f"Failed to initialize Google Translate: {e}")
+                logger.warning("Failed to initialize Google Translate: %s", e)
                 self._translator = None
 
+    def _get_client(self) -> httpx.AsyncClient:
+        """Reuse one AsyncClient per event loop (recreated if the loop changes)."""
+        loop = asyncio.get_running_loop()
+        if self._client is None or self._client_loop is not loop or self._client.is_closed:
+            self._client = httpx.AsyncClient(timeout=10.0)
+            self._client_loop = loop
+        return self._client
+
+    async def aclose(self):
+        """Close the shared client (call on app shutdown)."""
+        if self._client is not None and not self._client.is_closed:
+            await self._client.aclose()
+        self._client = None
+        self._client_loop = None
+
     async def translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """
-        Translate a single text
-        
-        Args:
-            text: Text to translate
-            source_lang: Source language code (e.g., "en", "zh")
-            target_lang: Target language code (e.g., "en", "zh")
-        
-        Returns:
-            Translated text
-        """
         if not text.strip():
             return ""
 
         if self.provider == "mymemory":
-            return await self._mymemory_translate(text, source_lang, target_lang)
+            result = await self._mymemory_translate(text, source_lang, target_lang)
         elif self.provider == "google":
-            return await self._google_translate(text, source_lang, target_lang)
+            result = await self._google_translate(text, source_lang, target_lang)
         elif self.provider == "aliyun":
-            return await self._aliyun_translate(text, source_lang, target_lang)
+            result = await self._aliyun_translate(text, source_lang, target_lang)
         elif self.provider == "baidu":
-            return await self._baidu_translate(text, source_lang, target_lang)
+            result = await self._baidu_translate(text, source_lang, target_lang)
         elif self.provider == "doubao":
-            return await self._doubao_translate(text, source_lang, target_lang)
+            result = await self._doubao_translate(text, source_lang, target_lang)
         else:
-            return text
+            result = text
+        return result
 
     async def _mymemory_translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """
-        MyMemory free translation API
-        Docs: https://mymemory.translated.net/doc/spec.php
-        Rate limit: 1000 words/day (no key), unlimited with email
-        """
+        """MyMemory free API (1000 words/day keyless)."""
         try:
             src = LANG_MAP.get(source_lang, source_lang)
             dest = LANG_MAP.get(target_lang, target_lang)
-            
-            lang_pair = f"{src}|{dest}"
-            
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                url = "https://api.mymemory.translated.net/get"
-                params = {
-                    "q": text,
-                    "langpair": lang_pair
-                }
-                
-                response = await client.get(url, params=params)
-                data = response.json()
-                
-                if data.get("responseStatus") == 200:
-                    return data.get("responseData", {}).get("translatedText", text)
-                else:
-                    print(f"MyMemory error: {data}")
-                    return text
-                    
+            response = await self._get_client().get(
+                "https://api.mymemory.translated.net/get",
+                params={"q": text, "langpair": f"{src}|{dest}"},
+            )
+            data = response.json()
+            if data.get("responseStatus") == 200:
+                return data.get("responseData", {}).get("translatedText", text)
+            logger.warning("MyMemory error: %s", data)
+            return text
         except Exception as e:
-            print(f"MyMemory Translate error: {e}")
+            logger.warning("MyMemory Translate error: %s", e)
             return text
 
     async def _google_translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """
-        Google Translate API
-        """
         if not self._translator:
             return text
-
         try:
-            # Convert language codes
             src = LANG_MAP.get(source_lang, source_lang)
             dest = LANG_MAP.get(target_lang, target_lang)
-
-            # Run in thread pool to avoid blocking
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             result = await loop.run_in_executor(
-                None,
-                lambda: self._translator.translate(text, src=src, dest=dest)
+                None, lambda: self._translator.translate(text, src=src, dest=dest)
             )
             return result.text if result else text
         except Exception as e:
-            print(f"Google Translate error: {e}")
+            logger.warning("Google Translate error: %s", e)
             return text
 
     async def _aliyun_translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """阿里机器翻译：有凭证走真实 API，否则降级 MyMemory（零配置可用）。"""
+        """Real Alibaba API when configured, else fall back to keyless MyMemory."""
         try:
             from .cloud_providers import aliyun_translate
             return await aliyun_translate(text, source_lang, target_lang)
         except Exception as e:
-            print(f"Aliyun 翻译不可用，降级 MyMemory: {e}")
+            logger.warning("Aliyun unavailable, falling back to MyMemory: %s", e)
             return await self._mymemory_translate(text, source_lang, target_lang)
 
     async def _baidu_translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """百度翻译：有凭证走真实 API，否则降级 MyMemory（零配置可用）。"""
         try:
             from .cloud_providers import baidu_translate
             return await baidu_translate(text, source_lang, target_lang)
         except Exception as e:
-            print(f"Baidu 翻译不可用，降级 MyMemory: {e}")
+            logger.warning("Baidu unavailable, falling back to MyMemory: %s", e)
             return await self._mymemory_translate(text, source_lang, target_lang)
 
     async def _doubao_translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """豆包（火山方舟）：有凭证走真实 API，否则降级 MyMemory。"""
         try:
             from .cloud_providers import doubao_translate
             return await doubao_translate(text, source_lang, target_lang)
         except Exception as e:
-            print(f"Doubao 翻译不可用，降级 MyMemory: {e}")
+            logger.warning("Doubao unavailable, falling back to MyMemory: %s", e)
             return await self._mymemory_translate(text, source_lang, target_lang)
 
     async def translate_stream(self, text_stream: AsyncGenerator[str, None],
-                                source_lang: str, target_lang: str) -> AsyncGenerator[str, None]:
-        """
-        Stream translation - translate each text chunk as it arrives
-        This enables real-time "speak while translating" experience
-        """
+                               source_lang: str, target_lang: str) -> AsyncGenerator[str, None]:
         async for text_chunk in text_stream:
             if text_chunk.strip():
-                translated = await self.translate(text_chunk, source_lang, target_lang)
-                yield translated
+                yield await self.translate(text_chunk, source_lang, target_lang)
 
     async def get_languages(self) -> list:
-        """Get supported languages"""
         return [
             {"code": "zh", "name": "中文"},
             {"code": "en", "name": "English"},

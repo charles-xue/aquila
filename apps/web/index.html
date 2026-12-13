@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html data-page-node-id="MyXxRVVjTqKenHWGqdsU91" lang="zh-CN">
-<head data-page-node-id="d8gJf2oohDAk3DdxxSBhkk">
-<script data-page-node-id="7Dd6f9p3PBABCOvcQCGh50" src="/page/page_comm/inject.js"></script>
-    <meta data-page-node-id="IPSLP1mxddxDfbUiDFR7qg" charset="UTF-8">
-    <meta data-page-node-id="4dHqsCfxJZwu5GIhzNIka6" content="width=device-width, initial-scale=1.0" name="viewport">
-    <title data-page-node-id="LFqxNN9s8IAUINy10LYqg1" data-pnid-children="pMTaqncL0tFNN4xiuuLOiX">实时翻译耳机 Demo</title>
-    <style data-page-node-id="br0bxabeVsZejW5M4gifLv" data-pnid-children="EfjbOqWwGpBK6FUaJYZf01">
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>实时翻译耳机 Demo</title>
+    <style>
         * {
             margin: 0;
             padding: 0;
@@ -341,80 +340,80 @@
         }
     </style>
 </head>
-<body data-page-node-id="KzNnPU5r4QpZFVhAC96gEM">
-    <div data-page-node-id="euODBEVreGZ0IY3rxRFhOX" class="container">
-        <div data-page-node-id="MQUxs1G81CNwEEQV2lCxQJ" class="header">
-            <h1 data-page-node-id="IrfeLtIAFHHkJLDU188AFk"><!--pnid:ZnYsd4YMZjfiEgE2HeXcBA-->🎧 实时翻译耳机 Demo</h1>
-            <p data-page-node-id="8K04XKqEcYMJq8PGBMPAg0"><!--pnid:RaNJ8y7s4k8YMmiKohjXbE-->边说边译，低延迟流式翻译体验</p>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎧 实时翻译耳机 Demo</h1>
+            <p>边说边译，低延迟流式翻译体验</p>
         </div>
 
-        <div data-page-node-id="msJqNzyBOKgscYk4SXQZpw" class="status" id="status"><!--pnid:7tNtWpYTN1PhUkdo3flvbI-->准备就绪</div>
+        <div class="status" id="status">准备就绪</div>
 
-        <div data-page-node-id="K7iFXIGGu8pLZgzUEdGrUb" class="controls">
-            <div data-page-node-id="X1o8odZNemu17vKbnQs3Bh" class="control-group">
-                <label data-page-node-id="zfvuhgSf8zmY8oS2jvEHMg"><!--pnid:TOa7tjXg4oB2OcQurF7yjt-->源语言:</label>
-                <select data-page-node-id="dAbEGFhjyTvkNEosfV96xw" id="sourceLang">
-                    <option data-page-node-id="qc34y4E8kwhWM2012Up6AB" value="en"><!--pnid:w99KuyE4J4bbKu8oFdO1by-->English</option>
-                    <option data-page-node-id="gaBUVaSTj1vflUYngY3jfF" selected value="zh"><!--pnid:b1vqx17jD6Verb3yYWLAhp-->中文</option>
-                    <option data-page-node-id="asr4ou9c04QZFqWookN65V" value="ja"><!--pnid:iadtYKWsQLAZOPhtBXdGVK-->日本語</option>
-                    <option data-page-node-id="WlUWUoCI5LtSEVMyLUkdP3" value="ko"><!--pnid:pvaUw7I7KRfmrU7dUMYiWJ-->한국어</option>
+        <div class="controls">
+            <div class="control-group">
+                <label>源语言:</label>
+                <select id="sourceLang">
+                    <option value="en">English</option>
+                    <option selected value="zh">中文</option>
+                    <option value="ja">日本語</option>
+                    <option value="ko">한국어</option>
                 </select>
             </div>
 
-            <div data-page-node-id="ipXraE4oYugPihdmVKLjID" class="control-group">
-                <label data-page-node-id="OKsgy9B8JXPEnfXfAjq3kD"><!--pnid:g6CBAEk6yff2cZr7qs67Ya-->目标语言:</label>
-                <select data-page-node-id="JdyhndczIKvPw8ioB5wBuT" id="targetLang">
-                    <option data-page-node-id="wUOLBv9yP4EyvAiYaxhCdx" selected value="zh"><!--pnid:n9J9ffHJS0Vj2E09ZbErFo-->中文</option>
-                    <option data-page-node-id="qSJgMQbi5z4LbL2aWmlDFH" value="en"><!--pnid:B59WH711GyDhVDDVMNtwbt-->English</option>
-                    <option data-page-node-id="ZVGdU8nMrVSKTeUUQ1RHAI" value="ja"><!--pnid:BDqCr5KOJOrGcl5kvgEubE-->日本語</option>
-                    <option data-page-node-id="9pSZdrPE3uZzRPnqmz1vcc" value="ko"><!--pnid:fKZZrGA0hHAtqkcuAeFeI1-->한국어</option>
-                    <option data-page-node-id="mBqetW1gy3wds4HYsec4dc" value="fr"><!--pnid:Hdf0X5CgVbo9BC12rR9PiB-->Français</option>
+            <div class="control-group">
+                <label>目标语言:</label>
+                <select id="targetLang">
+                    <option selected value="zh">中文</option>
+                    <option value="en">English</option>
+                    <option value="ja">日本語</option>
+                    <option value="ko">한국어</option>
+                    <option value="fr">Français</option>
                 </select>
             </div>
 
-            <div data-page-node-id="Nmuhsm8yxJ7C61YECPa6nc" class="mode-toggle">
-                <button data-page-node-id="UHJZ2YqWWOJGGNj1cMaaxi" class="active" id="cloudMode"><!--pnid:78JAWG0xc3sVHeb5XteBD1-->☁️ 云端翻译</button>
-                <button data-page-node-id="B9WnXFUIn12EvVydLUkO6o" id="offlineMode"><!--pnid:meYIst0OvnUPmletZhtphf-->📱 离线翻译</button>
+            <div class="mode-toggle">
+                <button class="active" id="cloudMode">☁️ 云端翻译</button>
+                <button id="offlineMode">📱 离线翻译</button>
             </div>
 
-            <!--pnid:wDxN3ELCorywnbvfD3Rb3l--><!-- TTS Provider Selection -->
-            <div data-page-node-id="6VwRKZUFApSr53M7rN1wT2" class="control-group">
-                <label data-page-node-id="4KGHM04u6cJuo0YFikNmoD"><!--pnid:dLcfhxkAft3IcMW7dSq1Cq-->🔊 语音:</label>
-                <select data-page-node-id="gdYDuOpxjpmZvYFWofuhXs" id="ttsProvider" onchange="updateVoices()">
-                    <option data-page-node-id="DZxYyah8IdZ0JtZGeWHeY1" selected value="webspeech"><!--pnid:Ajb9E3rOj8ollsGOLr4xOc-->浏览器自带</option>
-                    <option data-page-node-id="fzRcO3iuC9GJc8bFG7HTj1" value="volcengine"><!--pnid:nlmSeiFZ15FvbkwTipzQCA-->火山引擎（豆包）</option>
-                    <option data-page-node-id="ukmS7VNxelfu5GNDhDLxHu" value="aliyun"><!--pnid:cLBtQIpHbSQCQVZSn7F7Hs-->阿里云 TTS</option>
-                    <option data-page-node-id="Zp4SoxKB0n5sFZK4n5QyTn" value="baidu"><!--pnid:igB38rZUtD1mIwYcBEC4ur-->百度 TTS</option>
-                    <option data-page-node-id="xbpdd3DUQZ6tv6znk4QIpc" value="azure"><!--pnid:SO4A1nTdLFE5HqGqYWD5py-->Azure TTS</option>
+            <!-- TTS Provider Selection -->
+            <div class="control-group">
+                <label>🔊 语音:</label>
+                <select id="ttsProvider" onchange="updateVoices()">
+                    <option value="webspeech">浏览器自带</option>
+                    <option selected value="edge">Edge 神经语音（免费·推荐）</option>
+                    <option value="volcengine">火山引擎（豆包）</option>
+                    <option value="aliyun">阿里云百炼 CosyVoice</option>
+                    <option value="baidu">百度 TTS</option>
+                    <option value="azure">Azure TTS</option>
                 </select>
             </div>
 
-            <!--pnid:G24SLXhcj5fZkpVWi8h4v1--><!-- Voice Selection -->
-            <div data-page-node-id="lM0oKUGBnsQ5Aq5TkUaErL" class="control-group">
-                <label data-page-node-id="wI9CevXJyBOPnubvFxfzrF"><!--pnid:36U9nXaS4wUS9dghAgoQuU-->🎤 音色:</label>
-                <select data-page-node-id="4K4Tfzo8SZoe8tpcaPKxsJ" id="voiceSelect">
-                    <option data-page-node-id="BiNM3OhqQUBhPirPTET1uF" value="default"><!--pnid:EFo7OfpRSSvJxZg9Dfq848-->默认</option>
+            <!-- Voice Selection -->
+            <div class="control-group">
+                <label>🎤 音色:</label>
+                <select id="voiceSelect">
+                    <option value="default">默认</option>
                 </select>
             </div>
 
-            <!--pnid:iXHLUJ80rLWIC69I9V6BI0--><!-- Cloud TTS Credentials (shown per provider) -->
-            <div data-page-node-id="8vQ1aVyJX1o9wj6yT0JnvN" class="control-group" id="ttsCredentials" style="display:none; flex-direction:column; gap:6px">
-                <div data-page-node-id="67ed7jfCY0LFDSZ2zHthd6" class="cred-fields" id="cred-volcengine" style="display:none; flex-direction:column; gap:6px">
-                    <input data-page-node-id="mCXkz6qf2h8xqf0KYlkATf" id="volcApiKey" placeholder="API Key (access token)" type="text">
-                    <input data-page-node-id="5j2F9uPxwHNq4uJbr1JXBk" id="volcAppId" placeholder="App ID" type="text">
+            <!-- Cloud TTS Credentials (shown per provider) -->
+            <div class="control-group" id="ttsCredentials" style="display:none; flex-direction:column; gap:6px">
+                <div class="cred-fields" id="cred-volcengine" style="display:none; flex-direction:column; gap:6px">
+                    <input id="volcApiKey" placeholder="API Key (access token)" type="text">
+                    <input id="volcAppId" placeholder="App ID" type="text">
                 </div>
-                <div data-page-node-id="Tto7XwXOQvR9YeU27J4khz" class="cred-fields" id="cred-aliyun" style="display:none; flex-direction:column; gap:6px">
-                    <input data-page-node-id="VgHN1Eta7xRAMElFyF2r5i" id="aliyunKeyId" placeholder="AccessKey ID" type="text">
-                    <input data-page-node-id="eWfKvA36wDIGMYKoVU6uBG" id="aliyunKeySecret" placeholder="AccessKey Secret" type="text">
+                <div class="cred-fields" id="cred-aliyun" style="display:none; flex-direction:column; gap:6px">
+                    <input id="aliyunApiKey" placeholder="DashScope API Key" type="text">
                 </div>
-                <div data-page-node-id="ffzN9Hb43fGZ3QGEXX4IMS" class="cred-fields" id="cred-baidu" style="display:none; flex-direction:column; gap:6px">
-                    <input data-page-node-id="705CsrZBumTyxtimurXGmo" id="baiduAppId" placeholder="App ID" type="text">
-                    <input data-page-node-id="XlAwkmHXEW4E8UreRmXzPI" id="baiduApiKey" placeholder="API Key" type="text">
-                    <input data-page-node-id="B7Z39N2P2yrF8xUtiXqeqj" id="baiduSecretKey" placeholder="Secret Key" type="text">
+                <div class="cred-fields" id="cred-baidu" style="display:none; flex-direction:column; gap:6px">
+                    <input id="baiduAppId" placeholder="App ID" type="text">
+                    <input id="baiduApiKey" placeholder="API Key" type="text">
+                    <input id="baiduSecretKey" placeholder="Secret Key" type="text">
                 </div>
-                <div data-page-node-id="GCZWW9gSRTIuJ80fgImbaA" class="cred-fields" id="cred-azure" style="display:none; flex-direction:column; gap:6px">
-                    <input data-page-node-id="bgQDEUPemMnsVehgR1DIuz" id="azureKey" placeholder="Subscription Key" type="text">
-                    <input data-page-node-id="RBKMQhOL9Zo9zEpflksQB5" id="azureRegion" placeholder="Region (如 eastus)" type="text">
+                <div class="cred-fields" id="cred-azure" style="display:none; flex-direction:column; gap:6px">
+                    <input id="azureKey" placeholder="Subscription Key" type="text">
+                    <input id="azureRegion" placeholder="Region (如 eastus)" type="text">
                 </div>
             </div>
         </div>
@@ -427,25 +426,25 @@
         </div>
 
         <div id="panelTranslate" class="panel active">
-        <div data-page-node-id="rdVXXVJpyCWICI02cdL3kW" class="chat-area">
-            <div data-page-node-id="i1KLfNPHxK2EIrunLBOXSX" class="messages" id="messages">
-                <div data-page-node-id="igaNSFglOTft6eLZj9fH6a" class="message original">
-                    <div data-page-node-id="haDsW01ZKk7o2qYwej1JR2" class="label"><!--pnid:m3JrbRk41OYHqj0MHf5hNE-->👤 你说</div>
-                    <div data-page-node-id="i27uIW6ShKCjZBjuhe2sJw" class="text"><!--pnid:esnBodra2kyxnMfSFsWKMb-->你好，我是翻译Demo</div>
+        <div class="chat-area">
+            <div class="messages" id="messages">
+                <div class="message original">
+                    <div class="label">👤 你说</div>
+                    <div class="text">你好，我是翻译Demo</div>
                 </div>
-                <div data-page-node-id="yzMtdCbHIodcS5voCnWGi0" class="message translated">
-                    <div data-page-node-id="BAkHjthODtHkxcDxa4g3AY" class="label"><!--pnid:GuS35ujQCA3a1V2ZTbcWC0-->🎧 翻译结果</div>
-                    <div data-page-node-id="7uExOHAu1rW8UuIYrq97Ru" class="text"><!--pnid:vjqcBOsKngcdvgBN2ItJ98-->Hello, I'm translation demo</div>
+                <div class="message translated">
+                    <div class="label">🎧 翻译结果</div>
+                    <div class="text">Hello, I'm translation demo</div>
                 </div>
             </div>
 
-            <div data-page-node-id="LZ4WKu1mnKrYqAeMSih3SL" class="input-area">
-                <input data-page-node-id="iS2ajCe0il22E2WcnnmiPs" id="textInput" onkeypress="handleKeyPress(event)" placeholder="输入文字翻译..." type="text">
-                <button data-page-node-id="SnwLqhfkL9EztnHAHssmsS" class="btn btn-primary" onclick="sendText()">
-                    <span data-page-node-id="1NlqvQUkln9qvHe2dZy13v"><!--pnid:WvmDpSl77vNyfvhkYpvx1B-->发送</span>
+            <div class="input-area">
+                <input id="textInput" onkeypress="handleKeyPress(event)" placeholder="输入文字翻译..." type="text">
+                <button class="btn btn-primary" onclick="sendText()">
+                    <span>发送</span>
                 </button>
-                <button data-page-node-id="2PVwJ3N1IavPOrH4CxfVSY" class="btn btn-primary btn-record" id="recordBtn" onclick="toggleRecord()">
-                    <span data-page-node-id="r0B2JROAP754vorZFk1Bpt"><!--pnid:2S5ncpYO3LdLMvbxfoLLGD-->🎤</span>
+                <button class="btn btn-primary btn-record" id="recordBtn" onclick="toggleRecord()">
+                    <span>🎤</span>
                 </button>
             </div>
         </div>
@@ -496,11 +495,11 @@
         </div>
     </div>
 
-    <div data-page-node-id="D6f6qnwZJXncPptATlYrI5" class="latency"><!--pnid:uB8pSduuaD2mvtn82JYAz1-->
-        延迟: <span data-page-node-id="a97H7lkwLuBhZrsSwpV4qL" id="latencyDisplay"><!--pnid:nB2AkVwuOeZv9QXxr9q2y6-->--</span><!--pnid:UWNzFFqm29ymbTFZAC1d6z--> ms
+    <div class="latency">
+        延迟: <span id="latencyDisplay">--</span> ms
     </div>
 
-    <script data-page-node-id="EnqRox77ow7Tkc6ewtS2Wt" data-pnid-children="6tes8pw9X4vQv8brDZu3H7">
+    <script>
         // State
         let isRecording = false;
         let recognition = null;
@@ -554,7 +553,7 @@
         }
 
         // TTS Provider and Voice Selection
-        let currentTTSProvider = 'webspeech';
+        let currentTTSProvider = 'edge';
         let availableVoices = [];
 
         async function initTTS() {
@@ -612,7 +611,8 @@
         function updateTTSCredentials(provider) {
             const box = document.getElementById('ttsCredentials');
             document.querySelectorAll('.cred-fields').forEach(el => el.style.display = 'none');
-            if (provider === 'webspeech') {
+            if (provider === 'webspeech' || provider === 'edge') {
+                // edge is free & keyless — no credential fields needed.
                 box.style.display = 'none';
                 return;
             }
@@ -629,8 +629,7 @@
                     return {api_key: document.getElementById('volcApiKey').value.trim(),
                             app_id: document.getElementById('volcAppId').value.trim()};
                 case 'aliyun':
-                    return {access_key_id: document.getElementById('aliyunKeyId').value.trim(),
-                            access_key_secret: document.getElementById('aliyunKeySecret').value.trim()};
+                    return {api_key: document.getElementById('aliyunApiKey').value.trim()};
                 case 'baidu':
                     return {app_id: document.getElementById('baiduAppId').value.trim(),
                             api_key: document.getElementById('baiduApiKey').value.trim(),

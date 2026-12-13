@@ -4,18 +4,22 @@ FastAPI server with cloud and offline translation support
 """
 import asyncio
 import json
+import logging
 import os
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 from aquila.infrastructure.translators import CloudTranslator, OfflineTranslator
+from aquila.infrastructure.translators.resilient import ResilientTranslator, TranslationCache
 from aquila.infrastructure.tts import tts_manager
 from aquila.infrastructure.storage import SQLiteHistoryStore, SQLiteGlossaryStore
 from aquila_api.config import WEB_DIR, DATA_DIR
 from aquila_api.rooms import RoomManager, conference_socket
+
+logger = logging.getLogger("aquila")
 
 
 # Request model
@@ -36,20 +40,67 @@ class TTSRequest(BaseModel):
 
 app = FastAPI(title="实时翻译后端")
 
-# Enable CORS
+# CORS: default to same-origin/localhost only. Set AQUILA_CORS_ORIGINS="*" to
+# explicitly allow any origin (credentials are then disabled by browsers anyway).
+_origins = [
+    item.strip()
+    for item in os.environ.get(
+        "AQUILA_CORS_ORIGINS", "http://localhost:8002,http://127.0.0.1:8002"
+    ).split(",")
+    if item.strip()
+]
+_allow_all_origins = _origins == ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=["*"] if _allow_all_origins else _origins,
+    allow_credentials=not _allow_all_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+# Optional shared-secret gate for paid/remote deployments. Local zero-config
+# usage stays open when AQUILA_API_TOKEN is unset.
+API_TOKEN = os.environ.get("AQUILA_API_TOKEN", "").strip()
+_PROTECTED_PREFIXES = ("/translate", "/languages", "/tts")
+
+
+def _token_ok(token: str) -> bool:
+    import hmac
+
+    return bool(API_TOKEN) and hmac.compare_digest(token, API_TOKEN)
+
+
+@app.middleware("http")
+async def api_token_gate(request: Request, call_next):
+    if API_TOKEN and request.url.path.startswith(_PROTECTED_PREFIXES):
+        token = (
+            request.headers.get("X-Aquila-Token", "").strip()
+            or request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+            or request.query_params.get("token", "").strip()
+        )
+        if not _token_ok(token):
+            return JSONResponse(status_code=401, content={"detail": "缺少或无效的 AQUILA_API_TOKEN"})
+    return await call_next(request)
+
 # Initialize translators. AQUILA_CLOUD_PROVIDER selects the real backend;
 # credentials come from env vars and missing ones fall back to keyless MyMemory.
 CLOUD_PROVIDER = (os.environ.get("AQUILA_CLOUD_PROVIDER") or "mymemory").strip().lower()
-cloud_translator = CloudTranslator(provider=CLOUD_PROVIDER)
-offline_translator = OfflineTranslator()
+# Wrap providers with a cache + retry + bounded-concurrency layer so repeated
+# phrases are answered instantly and transient upstream errors don't break a
+# live interpreting session. Set AQUILA_CACHE_SIZE=0 to disable caching.
+_CACHE_SIZE = int(os.environ.get("AQUILA_CACHE_SIZE", "512"))
+_RETRIES = int(os.environ.get("AQUILA_TRANSLATE_RETRIES", "2"))
+_cloud_raw = CloudTranslator(provider=CLOUD_PROVIDER)
+_offline_raw = OfflineTranslator()
+cloud_translator = ResilientTranslator(
+    _cloud_raw,
+    cache=TranslationCache(capacity=_CACHE_SIZE),
+    retries=_RETRIES,
+    salt=CLOUD_PROVIDER,
+)
+offline_translator = ResilientTranslator(
+    _offline_raw, cache=TranslationCache(capacity=_CACHE_SIZE), retries=0, salt="offline"
+)
 
 # Persistence: translation history + per-language-pair glossary.
 history_store = SQLiteHistoryStore(DATA_DIR / "history.sqlite3")
@@ -80,6 +131,60 @@ async def root():
     """Serve frontend"""
     frontend_path = WEB_DIR / "index.html"
     return HTMLResponse(frontend_path.read_text(encoding="utf-8"))
+
+
+@app.get("/health")
+async def health():
+    """Liveness/readiness probe with a snapshot of runtime capabilities.
+
+    Useful for smoke tests and for confirming which providers/features are
+    actually configured in this deployment.
+    """
+    return {
+        "status": "ok",
+        "cloud_provider": CLOUD_PROVIDER,
+        "cache_size": len(cloud_translator.cache),
+        "features": ["translate", "languages", "tts", "glossary", "history", "conference"],
+        "tts_providers": list(tts_manager.providers.keys()),
+    }
+
+
+@app.get("/offline/status")
+async def offline_status():
+    """Offline model initialization state (idle/initializing/ready/error)."""
+    return _offline_raw.status()
+
+
+@app.post("/offline/init")
+async def offline_init(background: bool = True):
+    """Start (or await) offline model initialization without blocking the loop."""
+    if background:
+        started = _offline_raw.start_background_init()
+        return {"started": started, **_offline_raw.status()}
+    await _offline_raw.initialize()
+    return _offline_raw.status()
+
+
+@app.get("/cache/stats")
+async def cache_stats():
+    """Translation cache snapshot for both translators."""
+    return {
+        "cloud": {"size": len(cloud_translator.cache), "capacity": _CACHE_SIZE},
+        "offline": {"size": len(offline_translator.cache), "capacity": _CACHE_SIZE},
+    }
+
+
+@app.post("/cache/clear")
+async def cache_clear():
+    """Clear both translation caches (e.g. after upstream changes)."""
+    await cloud_translator.cache.clear()
+    await offline_translator.cache.clear()
+    return {"ok": True}
+
+
+@app.on_event("shutdown")
+async def on_shutdown():
+    await _cloud_raw.aclose()
 
 
 @app.get("/languages")
@@ -136,6 +241,15 @@ async def websocket_translate(websocket: WebSocket):
     Plain (non-JSON) text is still accepted as a text chunk for compatibility.
     A legacy config object without "type" is also still recognised.
     """
+    if API_TOKEN:
+        token = (
+            websocket.headers.get("X-Aquila-Token", "").strip()
+            or websocket.query_params.get("token", "").strip()
+        )
+        if not _token_ok(token):
+            await websocket.accept()
+            await websocket.close(code=1008, reason="invalid AQUILA_API_TOKEN")
+            return
     await websocket.accept()
 
     # Per-connection state — never share config across sockets.
@@ -211,7 +325,7 @@ async def websocket_translate(websocket: WebSocket):
     except asyncio.CancelledError:
         pass
     except Exception as e:
-        print(f"WebSocket error: {e}")
+        logger.exception("WebSocket error: %s", e)
         try:
             await websocket.close()
         except Exception:
@@ -256,6 +370,8 @@ async def add_glossary_term(term: GlossaryTerm):
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    # Cached translations may contain the old rendering of this term.
+    await asyncio.gather(cloud_translator.cache.clear(), offline_translator.cache.clear())
     return {"term": row}
 
 
@@ -264,6 +380,7 @@ async def delete_glossary_term(term_id: int):
     """删除术语。"""
     if not glossary_store.delete(term_id):
         raise HTTPException(status_code=404, detail="术语不存在")
+    await asyncio.gather(cloud_translator.cache.clear(), offline_translator.cache.clear())
     return {"deleted": term_id}
 
 
@@ -271,6 +388,7 @@ async def delete_glossary_term(term_id: int):
 async def reload_glossary():
     """重新加载术语掩码（外部改库后手动触发）。"""
     glossary_store._load_masks()
+    await asyncio.gather(cloud_translator.cache.clear(), offline_translator.cache.clear())
     return {"ok": True, "count": len(glossary_store.list())}
 
 
@@ -283,7 +401,7 @@ async def synthesize_speech(request: TTSRequest):
 
     Args:
         text: 要合成语音的文本
-        provider: TTS 服务提供商 (webspeech/volcengine/aliyun/baidu/azure)
+        provider: TTS 服务提供商 (webspeech/edge/volcengine/aliyun/baidu/azure)
         voice: 音色 ID
         credentials: 服务商凭证
 
@@ -293,6 +411,8 @@ async def synthesize_speech(request: TTSRequest):
     # webspeech 由浏览器负责，服务端没有可返回的音频。
     if request.provider == "webspeech":
         raise HTTPException(status_code=400, detail="webspeech is handled client-side")
+    if request.provider not in tts_manager.providers:
+        raise HTTPException(status_code=400, detail=f"unknown TTS provider: {request.provider}")
 
     try:
         audio_data = await tts_manager.synthesize(
@@ -310,7 +430,10 @@ async def synthesize_speech(request: TTSRequest):
             detail="TTS synthesis failed: invalid credentials or provider unavailable",
         )
 
-    return Response(content=audio_data, media_type="audio/wav")
+    return Response(
+        content=audio_data,
+        media_type=tts_manager.content_type_for(request.provider),
+    )
 
 
 @app.get("/tts/voices")
@@ -330,10 +453,11 @@ async def get_providers():
     """
     providers = [
         {"id": "webspeech", "name": "浏览器自带", "description": "无需 API Key，直接使用"},
-        {"id": "volcengine", "name": "火山引擎（豆包）", "description": "字节跳动云服务"},
-        {"id": "aliyun", "name": "阿里云 TTS", "description": "阿里云语音合成"},
+        {"id": "edge", "name": "Edge 神经语音", "description": "微软 Edge 神经网络语音，免费无需 Key，高拟人（推荐）", "free": True},
+        {"id": "volcengine", "name": "火山引擎（豆包）", "description": "字节跳动云服务，新应用有免费额度"},
+        {"id": "aliyun", "name": "阿里云百炼 CosyVoice", "description": "阿里云 DashScope，每模型 1 万字符免费额度"},
         {"id": "baidu", "name": "百度 TTS", "description": "百度语音合成"},
-        {"id": "azure", "name": "Azure TTS", "description": "微软 Azure 语音"},
+        {"id": "azure", "name": "Azure TTS", "description": "微软 Azure 语音，每月 50 万字符免费额度"},
     ]
     return {"providers": providers}
 

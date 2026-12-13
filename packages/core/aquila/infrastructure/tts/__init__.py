@@ -1,56 +1,60 @@
 """
-TTS module - Multiple TTS providers support (infrastructure layer)
-"""
-from typing import Optional
-import asyncio
-import base64
+TTS module - Multiple TTS providers support (infrastructure layer).
 
-from aquila.domain import BaseTTS
+Providers:
+  - webspeech  : browser-native, handled entirely client-side (no audio bytes)
+  - edge       : Microsoft Edge Neural, free & keyless (borrowed from Sirius)
+  - volcengine : Volcano/ByteDance TTS (appid + token)
+  - aliyun     : Alibaba Cloud DashScope CosyVoice (Bearer API key + audio URL)
+  - baidu      : Baidu TTS (OAuth access_token flow)
+  - azure      : Microsoft Azure Speech (SSML + subscription key)
+
+All cloud adapters take credentials per-request; TTSManager never mutates
+shared global provider state, so concurrent requests cannot pollute each other.
+"""
+import base64
+import logging
+from urllib.parse import urlparse
+
+from aquila.domain import BaseTTS, escape_xml_text, infer_lang_from_voice
+from .edge import EdgeTTS
+
+logger = logging.getLogger(__name__)
 
 
 class WebSpeechTTS(BaseTTS):
-    """Browser's Web Speech API - no API key needed"""
-    
+    """Browser's Web Speech API — no server audio, handled client-side."""
+
     async def synthesize(self, text: str, voice: str = "default") -> bytes:
-        # This will be handled by frontend
-        # Return a placeholder - frontend uses Web Speech API directly
         return b""
 
     async def get_voices(self) -> list:
         return [
             {"id": "default", "name": "默认", "lang": "zh-CN"},
-            {"id": "zh-CN-XiaoxiaoNeural", "name": "晓晓", "lang": "zh-CN"},
-            {"id": "zh-CN-YunxiNeural", "name": "云希", "lang": "zh-CN"},
-            {"id": "en-US-JennyNeural", "name": "Jenny", "lang": "en-US"},
         ]
 
 
 class VolcengineTTS(BaseTTS):
-    """火山引擎 TTS (豆包 TTS) - ByteDance 语音合成"""
+    """Volcano/ByteDance TTS — HTTP single-shot synthesis, returns WAV."""
 
-    def __init__(self, api_key: str = None, app_id: str = None):
-        # api_key: 火山引擎 access token (页面上的 "API Key")
-        # app_id:  火山引擎 App ID
+    def __init__(self, api_key: str = None, app_id: str = None, cluster: str = None):
         self.api_key = api_key
         self.app_id = app_id
+        self.cluster = cluster or "volcano_tts"
         self.endpoint = "https://openspeech.bytedance.com/api/v1/tts"
-        self.cluster = "volcano_tts"
 
     async def synthesize(self, text: str, voice: str = "zh-CN_Female_Shanshan") -> bytes:
-        """火山引擎 TTS 合成（HTTP 单次合成，返回 WAV）"""
         if not self.api_key or not self.app_id:
-            print("Volcengine TTS: 缺少 API Key 或 App ID")
+            logger.warning("Volcengine TTS: missing API Key or App ID")
             return b""
-
         try:
-            import httpx
             import uuid
+            import httpx
 
             headers = {
                 "Authorization": f"Bearer;{self.api_key}",
                 "Content-Type": "application/json",
             }
-
             payload = {
                 "app": {
                     "appid": self.app_id,
@@ -72,26 +76,18 @@ class VolcengineTTS(BaseTTS):
                     "operation": "query",
                 },
             }
-
             async with httpx.AsyncClient(timeout=30.0) as client:
                 response = await client.post(self.endpoint, json=payload, headers=headers)
-
                 if response.status_code == 200:
                     data = response.json()
-                    # code == 3000 表示合成成功，data 为 base64 音频
-                    if data.get("code") == 3000:
-                        audio_base64 = data.get("data", "")
-                        if audio_base64:
-                            return base64.b64decode(audio_base64)
-                    else:
-                        print(f"Volcengine TTS error: {data.get('code')} {data.get('message')}")
+                    if data.get("code") == 3000 and data.get("data"):
+                        return base64.b64decode(data["data"])
+                    logger.warning("Volcengine TTS error: %s %s", data.get("code"), data.get("message"))
                 else:
-                    print(f"Volcengine TTS HTTP error: {response.status_code}")
-
+                    logger.warning("Volcengine TTS HTTP %s", response.status_code)
             return b""
-
         except Exception as e:
-            print(f"Volcengine TTS error: {e}")
+            logger.exception("Volcengine TTS failed: %s", e)
             return b""
 
     async def get_voices(self) -> list:
@@ -102,108 +98,129 @@ class VolcengineTTS(BaseTTS):
             {"id": "zh-CN_Male_Yunyang", "name": "云扬（男）", "lang": "zh-CN"},
             {"id": "en-US_Female_Luna", "name": "Luna（女）", "lang": "en-US"},
             {"id": "en-US_Male_Andrew", "name": "Andrew（男）", "lang": "en-US"},
-            {"id": "ja-JP_Female_Misaki", "name": "Misaki（女）", "lang": "ja-JP"},
-            {"id": "ko-KR_Female_Soyeon", "name": "Soyeon（女）", "lang": "ko-KR"},
         ]
 
 
 class AliyunTTS(BaseTTS):
-    """阿里云 TTS"""
-    
-    def __init__(self, access_key_id: str = None, access_key_secret: str = None):
-        self.access_key_id = access_key_id or "your-access-key-id"
-        self.access_key_secret = access_key_secret or "your-access-key-secret"
-        self.endpoint = "https://nls-gateway-cn-shanghai.aliyuncs.com/stream/v1/tts"
-        
-    async def synthesize(self, text: str, voice: str = "xiaoyun") -> bytes:
-        """阿里云 TTS 合成"""
+    """Alibaba Cloud DashScope CosyVoice — JSON API returning an audio URL.
+
+    Replaces the old placeholder that posted a hard-coded "token" to the NLS
+    gateway. Same approach as Sirius: Bearer API key + model/voice params.
+    """
+
+    content_type = "audio/mpeg"
+    endpoint = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text2audio/synthesis"
+
+    def __init__(self, api_key: str = None, model: str = None):
+        self.api_key = api_key
+        self.model = model or "cosyvoice-v3-flash"
+
+    async def synthesize(self, text: str, voice: str = "longwan") -> bytes:
+        if not self.api_key:
+            logger.warning("Aliyun TTS: missing DashScope API key")
+            return b""
         try:
             import httpx
-            
-            # 阿里云 TTS 需要签名等复杂流程，这里简化处理
-            # 实际需要使用阿里云 SDK
-            headers = {
-                "Content-Type": "application/json"
-            }
-            
+
             payload = {
-                "appkey": "appkey",
-                "text": text,
-                "token": "token",
-                "voice": voice,
-                "format": "wav",
-                "sample_rate": 24000,
-                "speech_rate": 0,
-                "pitch_rate": 0
+                "model": self.model,
+                "input": {"text": text},
+                "parameters": {"voice": voice or "longwan", "format": "mp3"},
             }
-            
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
             async with httpx.AsyncClient(timeout=30.0) as client:
-                response = await client.post(
-                    self.endpoint,
-                    json=payload,
-                    headers=headers
-                )
-                
-                if response.status_code == 200:
-                    return response.content
-            
+                response = await client.post(self.endpoint, json=payload, headers=headers)
+                if response.status_code != 200:
+                    logger.warning("Aliyun TTS HTTP %s: %s", response.status_code, response.text[:200])
+                    return b""
+                data = response.json()
+                if data.get("code") not in (None, "", "Success"):
+                    logger.warning("Aliyun TTS error: %s %s", data.get("code"), data.get("message"))
+                    return b""
+                audio_url = (data.get("output") or {}).get("audio_url")
+                if not audio_url:
+                    logger.warning("Aliyun TTS: response has no audio_url")
+                    return b""
+                parsed = urlparse(audio_url)
+                if parsed.scheme not in ("http", "https"):
+                    logger.warning("Aliyun TTS: invalid audio url scheme")
+                    return b""
+                audio_resp = await client.get(audio_url)
+                if audio_resp.status_code == 200:
+                    return audio_resp.content
+                logger.warning("Aliyun TTS audio download HTTP %s", audio_resp.status_code)
             return b""
-            
         except Exception as e:
-            print(f"Aliyun TTS error: {e}")
+            logger.exception("Aliyun TTS failed: %s", e)
             return b""
 
     async def get_voices(self) -> list:
         return [
-            {"id": "xiaoyun", "name": "云小云（女）", "lang": "zh-CN"},
-            {"id": "xiaogang", "name": "阿刚（男）", "lang": "zh-CN"},
-            {"id": "ruoxi", "name": "若曦（女）", "lang": "zh-CN"},
-            {"id": "xiaoyuan", "name": "小媛（女）", "lang": "zh-CN"},
-            {"id": "en-US_Charlotte", "name": "Charlotte", "lang": "en-US"},
-            {"id": "en-US_Jason", "name": "Jason", "lang": "en-US"},
+            {"id": "longwan", "name": "龙湾（男 · 自然稳重，推荐）", "lang": "zh-CN"},
+            {"id": "longxiaobai", "name": "龙小白（女 · 甜美清晰）", "lang": "zh-CN"},
+            {"id": "longxiaochun", "name": "龙小春（女 · 温柔）", "lang": "zh-CN"},
+            {"id": "longxiaoyuan", "name": "龙小元（女 · 知性）", "lang": "zh-CN"},
         ]
 
 
 class BaiduTTS(BaseTTS):
-    """百度 TTS"""
-    
+    """Baidu TTS — OAuth access_token flow then text2audio (WAV)."""
+
+    TOKEN_URL = "https://aip.baidubce.com/oauth/2.0/token"
+    TTS_URL = "http://tsn.baidu.com/text2audio"
+
     def __init__(self, app_id: str = None, api_key: str = None, secret_key: str = None):
-        self.app_id = app_id or "your-app-id"
-        self.api_key = api_key or "your-api-key"
-        self.secret_key = secret_key or "your-secret-key"
-        
+        self.app_id = app_id
+        self.api_key = api_key
+        self.secret_key = secret_key
+
+    async def _get_token(self, client) -> str:
+        params = {
+            "grant_type": "client_credentials",
+            "client_id": self.api_key,
+            "client_secret": self.secret_key,
+        }
+        resp = await client.post(self.TOKEN_URL, params=params)
+        if resp.status_code != 200:
+            return ""
+        return resp.json().get("access_token", "")
+
     async def synthesize(self, text: str, voice: str = "0") -> bytes:
-        """百度 TTS 合成"""
+        if not self.api_key or not self.secret_key:
+            logger.warning("Baidu TTS: missing API Key or Secret Key")
+            return b""
         try:
             import httpx
-            
-            # 百度 TTS API
-            url = "http://tsn.baidu.com/text2audio"
-            
-            payload = {
-                "tex": text,
-                "tok": "token",  # 需要OAuth获取
-                "cuid": "cuid",
-                "lan": "zh",
-                "ctp": 1,
-                "per": int(voice) if voice.isdigit() else 0,
-                "spd": 5,
-                "pit": 5,
-                "vol": 5,
-                "aue": 3  # 3 = WAV
-            }
-            
+
             async with httpx.AsyncClient(timeout=30.0) as client:
-                response = await client.post(url, data=payload)
-                
-                if response.status_code == 200 and len(response.content) > 1000:
-                    # 返回的是音频内容
+                token = await self._get_token(client)
+                if not token:
+                    logger.warning("Baidu TTS: failed to obtain access_token")
+                    return b""
+                payload = {
+                    "tex": text,
+                    "tok": token,
+                    "cuid": "aquila-translate-demo",
+                    "lan": "zh",
+                    "ctp": 1,
+                    "per": int(voice) if voice.isdigit() else 0,
+                    "spd": 5,
+                    "pit": 5,
+                    "vol": 5,
+                    "aue": 3,  # WAV
+                }
+                response = await client.post(self.TTS_URL, data=payload)
+                content_type = response.headers.get("content-type", "")
+                # On error Baidu returns JSON with an error code, not audio.
+                if response.status_code == 200 and "json" not in content_type and len(response.content) > 100:
                     return response.content
-            
+                logger.warning("Baidu TTS error: %s", response.text[:200])
             return b""
-            
         except Exception as e:
-            print(f"Baidu TTS error: {e}")
+            logger.exception("Baidu TTS failed: %s", e)
             return b""
 
     async def get_voices(self) -> list:
@@ -213,62 +230,56 @@ class BaiduTTS(BaseTTS):
             {"id": "3", "name": "度米朵（女）", "lang": "zh-CN"},
             {"id": "4", "name": "度博文（男）", "lang": "zh-CN"},
             {"id": "5", "name": "度小童（女）", "lang": "zh-CN"},
-            {"id": "103", "name": "度小娇（女）", "lang": "zh-CN"},
         ]
 
 
 class AzureTTS(BaseTTS):
-    """微软 Azure TTS"""
-    
+    """Microsoft Azure Speech — SSML with XML escaping + per-voice lang."""
+
+    content_type = "audio/mpeg"
+
     def __init__(self, subscription_key: str = None, region: str = "eastus"):
-        self.subscription_key = subscription_key or "your-subscription-key"
-        self.region = region
-        
+        self.subscription_key = subscription_key
+        self.region = region or "eastus"
+
     async def synthesize(self, text: str, voice: str = "zh-CN-XiaoxiaoNeural") -> bytes:
-        """Azure TTS 合成"""
+        if not self.subscription_key:
+            logger.warning("Azure TTS: missing subscription key")
+            return b""
+        voice = voice or "zh-CN-XiaoxiaoNeural"
+        lang = infer_lang_from_voice(voice)
         try:
             import httpx
-            
-            # 获取 token
+
             token_url = f"https://{self.region}.api.cognitive.microsoft.com/sts/v1.0/issueToken"
-            token_headers = {
-                "Ocp-Apim-Subscription-Key": self.subscription_key
-            }
-            
             async with httpx.AsyncClient(timeout=30.0) as client:
-                # 获取访问 token
-                token_response = await client.post(token_url, headers=token_headers)
-                if token_response.status_code != 200:
+                token_resp = await client.post(token_url, headers={"Ocp-Apim-Subscription-Key": self.subscription_key})
+                if token_resp.status_code != 200:
+                    logger.warning("Azure TTS token HTTP %s", token_resp.status_code)
                     return b""
-                    
-                access_token = token_response.text
-                
-                # 调用 TTS API
+                access_token = token_resp.text
+
                 tts_url = f"https://{self.region}.tts.speech.microsoft.com/cognitiveservices/v1"
-                
                 headers = {
                     "Authorization": f"Bearer {access_token}",
                     "Content-Type": "application/ssml+xml",
-                    "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm"
+                    "X-Microsoft-OutputFormat": "audio-24khz-160kbitrate-mono-mp3",
                 }
-                
-                ssml = f"""
-                <speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'>
-                    <voice name='{voice}'>
-                        {text}
-                    </voice>
-                </speak>
-                """
-                
+                # Escape the spoken text and voice attribute; derive xml:lang
+                # from the requested voice instead of hard-coding zh-CN.
+                safe_text = escape_xml_text(text)
+                safe_voice = escape_xml_text(voice)
+                ssml = (
+                    "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' "
+                    f"xml:lang='{lang}'><voice name='{safe_voice}'>{safe_text}</voice></speak>"
+                )
                 response = await client.post(tts_url, headers=headers, content=ssml)
-                
                 if response.status_code == 200:
                     return response.content
-            
+                logger.warning("Azure TTS HTTP %s: %s", response.status_code, response.text[:200])
             return b""
-            
         except Exception as e:
-            print(f"Azure TTS error: {e}")
+            logger.exception("Azure TTS failed: %s", e)
             return b""
 
     async def get_voices(self) -> list:
@@ -276,45 +287,44 @@ class AzureTTS(BaseTTS):
             {"id": "zh-CN-XiaoxiaoNeural", "name": "晓晓（女）", "lang": "zh-CN"},
             {"id": "zh-CN-YunxiNeural", "name": "云希（男）", "lang": "zh-CN"},
             {"id": "zh-CN-YunyangNeural", "name": "云扬（男）", "lang": "zh-CN"},
-            {"id": "zh-CN-XiaoxuanNeural", "name": "晓萱（女）", "lang": "zh-CN"},
             {"id": "en-US-JennyNeural", "name": "Jenny（女）", "lang": "en-US"},
-            {"id": "en-US-GuyNeural", "name": "Guy（男）", "lang": "en-US"},
+            {"id": "en-GB-SoniaNeural", "name": "Sonia（女 · 英式）", "lang": "en-GB"},
             {"id": "ja-JP-NanamiNeural", "name": "七海（女）", "lang": "ja-JP"},
-            {"id": "ko-KR-SunHiNeural", "name": "Sun-Hi（女）", "lang": "ko-KR"},
         ]
 
 
-# TTS Provider 管理
 class TTSManager:
-    """TTS provider manager"""
-    
+    """TTS provider manager. Providers are built per-request from credentials."""
+
     def __init__(self):
         self.providers = {
             "webspeech": WebSpeechTTS(),
+            "edge": EdgeTTS(),
             "volcengine": VolcengineTTS(),
             "aliyun": AliyunTTS(),
             "baidu": BaiduTTS(),
             "azure": AzureTTS(),
         }
         self.current_provider = "webspeech"
-        
+
     def set_provider(self, provider_name: str):
-        """设置 TTS provider"""
         if provider_name in self.providers:
             self.current_provider = provider_name
 
-    def _build_provider(self, name: str, credentials: dict):
-        """按请求携带的凭证构造 provider；无凭证时回退到默认实例"""
+    def _build_provider(self, name: str, credentials: dict) -> BaseTTS:
         credentials = credentials or {}
+        if name == "edge":
+            return self.providers["edge"]
         if name == "volcengine":
             return VolcengineTTS(
                 api_key=credentials.get("api_key"),
                 app_id=credentials.get("app_id"),
+                cluster=credentials.get("cluster"),
             )
         if name == "aliyun":
             return AliyunTTS(
-                access_key_id=credentials.get("access_key_id"),
-                access_key_secret=credentials.get("access_key_secret"),
+                api_key=credentials.get("api_key") or credentials.get("access_key_id"),
+                model=credentials.get("model"),
             )
         if name == "baidu":
             return BaiduTTS(
@@ -329,14 +339,14 @@ class TTSManager:
             )
         return self.providers.get(name)
 
+    def content_type_for(self, name: str) -> str:
+        provider = self.providers.get(name)
+        return provider.content_type if provider else "audio/wav"
+
     async def synthesize(self, text: str, voice: str = "default",
                          credentials: dict = None,
                          provider_name: str = None) -> bytes:
-        """合成语音。
-
-        provider_name 由调用方显式传入；并发请求各自使用独立实例，
-        不再依赖可变的 self.current_provider，避免跨请求污染。
-        """
+        """Synthesize via the explicitly named provider; no global mutation."""
         name = provider_name or self.current_provider
         provider = self._build_provider(name, credentials)
         if provider:
@@ -344,23 +354,22 @@ class TTSManager:
         return b""
 
     async def get_voices(self, provider_name: str = None) -> list:
-        """获取指定 provider 的可用音色（不修改全局状态）。"""
         name = provider_name or self.current_provider
         provider = self._build_provider(name, None)
         if provider:
             return await provider.get_voices()
         return []
-    
+
     async def get_all_voices(self) -> dict:
-        """获取所有 provider 的音色"""
         result = {}
         for name, provider in self.providers.items():
             try:
                 result[name] = await provider.get_voices()
-            except:
+            except Exception as e:
+                logger.warning("get_voices failed for %s: %s", name, e)
                 result[name] = []
         return result
 
 
-# 全局 TTS manager
+# Global TTS manager (stateless per request)
 tts_manager = TTSManager()

@@ -1,113 +1,136 @@
 """
-Offline translator - uses local translation models
-Argos Translate (OpenNMT-based)
+Offline translator - Argos Translate (OpenNMT-based) local models.
+
+The original initialize() called update_package_index() and downloaded
+100-200MB models synchronously inside an async function, freezing the whole
+event loop. All blocking work now runs in worker threads via asyncio.to_thread,
+and initialization can be started in the background with queryable progress.
 """
-from typing import AsyncGenerator
-from aquila.domain import BaseTranslator
 import asyncio
+import logging
+from typing import AsyncGenerator
+
+from aquila.domain import BaseTranslator
+
+logger = logging.getLogger(__name__)
+
+LANG_MAP = {"zh": "Chinese", "en": "English", "ja": "Japanese", "ko": "Korean"}
 
 
 class OfflineTranslator(BaseTranslator):
-    """
-    Offline translator using Argos Translate
-    Supports offline, privacy-preserving translation
-    """
+    """Offline translation with non-blocking, background-capable init."""
 
     def __init__(self):
-        """Initialize offline translator"""
         self._initialized = False
         self._installed_languages = {}
+        self._init_task = None
+        self._status = "idle"  # idle | initializing | ready | error | unavailable
+        self._progress = "not started"
+
+    def status(self) -> dict:
+        """Snapshot of initialization state for the /offline/status endpoint."""
+        return {
+            "status": self._status,
+            "initialized": self._initialized,
+            "progress": self._progress,
+            "installed": dict(self._installed_languages),
+        }
+
+    def start_background_init(self) -> bool:
+        """Kick off initialization in the background (no event-loop blocking)."""
+        if self._init_task and not self._init_task.done():
+            return False
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return False
+        self._init_task = loop.create_task(self.initialize())
+        return True
+
+    def _init_blocking(self) -> dict:
+        """Synchronous Argos setup — MUST be run inside a worker thread."""
+        import argostranslate.package  # noqa: F401
+
+        argostranslate.package.update_package_index()
+        available = argostranslate.package.get_available_packages()
+        installed = {}
+        for from_code, to_code in (("en", "zh"), ("zh", "en")):
+            pkg = next(
+                (p for p in available if p.from_code == from_code and p.to_code == to_code),
+                None,
+            )
+            if pkg is None:
+                continue
+            try:
+                argostranslate.package.install_from_path(pkg.download())
+                installed[f"{from_code}_{to_code}"] = True
+            except Exception as e:
+                logger.warning("Could not install %s->%s: %s", from_code, to_code, e)
+        return installed
 
     async def initialize(self):
-        """Initialize Argos Translate and download language packs"""
+        """Initialize Argos Translate without blocking the event loop."""
         if self._initialized:
             return
+        if self._init_task and asyncio.current_task() is not self._init_task and not self._init_task.done():
+            await self._init_task
+            return
 
+        self._status = "initializing"
+        self._progress = "checking argostranslate"
         try:
-            import argostranslate.package
-            import argostranslate.translate
+            try:
+                import argostranslate  # noqa: F401
+            except ImportError:
+                self._status = "unavailable"
+                self._progress = "argostranslate not installed; using mock mode"
+                logger.warning("Argos Translate not installed. Run: pip install argostranslate")
+                self._initialized = True
+                return
 
-            # Update package index
-            argostranslate.package.update_package_index()
-
-            # Get available packages
-            available_packages = argostranslate.package.get_available_packages()
-
-            # Auto-install English <-> Chinese for demo
-            lang_pairs = [
-                ("en", "zh"),
-                ("zh", "en"),
-            ]
-
-            for from_code, to_code in lang_pairs:
-                # Try to find and install the package
-                package_to_install = None
-                for pkg in available_packages:
-                    if pkg.from_code == from_code and pkg.to_code == to_code:
-                        package_to_install = pkg
-                        break
-
-                if package_to_install:
-                    try:
-                        argostranslate.package.install_from_path(package_to_install.download())
-                        self._installed_languages[f"{from_code}_{to_code}"] = True
-                        print(f"Installed: {from_code} -> {to_code}")
-                    except Exception as e:
-                        print(f"Could not install {from_code}->{to_code}: {e}")
-
+            self._progress = "updating package index and downloading models"
+            installed = await asyncio.to_thread(self._init_blocking)
+            self._installed_languages.update(installed)
+            self._initialized = True
+            self._status = "ready"
+            self._progress = "ready"
+        except Exception as e:
+            self._status = "error"
+            self._progress = f"initialization failed: {e}"
+            logger.exception("Offline initialization failed: %s", e)
+            # Allow mock mode so the server keeps serving.
             self._initialized = True
 
-        except ImportError:
-            print("Argos Translate not installed. Run: pip install argostranslate")
-            self._initialized = True  # Allow mock mode
-
     async def translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """
-        Translate text using offline Argos Translate
+        if not text or not text.strip():
+            return ""
+        # If not ready yet, start init in the background but do NOT block on the
+        # (possibly minutes-long) model download — serve mock output meanwhile.
+        if not self._initialized:
+            self.start_background_init()
+            return f"[OFFLINE] {text}"
 
-        Args:
-            text: Text to translate
-            source_lang: Source language code
-            target_lang: Target language code
-        
-        Returns:
-            Translated text
-        """
-        await self.initialize()
-
-        # Try Argos Translate first
         try:
             import argostranslate.translate
 
-            # Map language codes
-            lang_map = {"zh": "Chinese", "en": "English", "ja": "Japanese"}
-
-            source = lang_map.get(source_lang, source_lang)
-            target = lang_map.get(target_lang, target_lang)
-
-            # Get translation
-            translated = argostranslate.translate.translate(text, source, target)
+            source = LANG_MAP.get(source_lang, source_lang)
+            target = LANG_MAP.get(target_lang, target_lang)
+            # The actual translation is CPU-bound; keep it off the event loop.
+            translated = await asyncio.to_thread(
+                argostranslate.translate.translate, text, source, target
+            )
             return translated
-
         except Exception as e:
-            print(f"Argos Translate error: {e}")
-            # Fallback to mock
+            logger.warning("Argos Translate error: %s", e)
             return f"[OFFLINE] {text}"
 
     async def translate_stream(self, text_stream: AsyncGenerator[str, None],
-                                source_lang: str, target_lang: str) -> AsyncGenerator[str, None]:
-        """
-        Stream translation using offline models
-        Translates each chunk as it arrives
-        """
+                               source_lang: str, target_lang: str) -> AsyncGenerator[str, None]:
         async for text_chunk in text_stream:
             if text_chunk.strip():
-                translated = await self.translate(text_chunk, source_lang, target_lang)
-                yield translated
+                yield await self.translate(text_chunk, source_lang, target_lang)
 
     async def get_languages(self) -> list:
-        """Get available languages"""
-        await self.initialize()
         return [
             {"code": "zh", "name": "中文 (离线)"},
             {"code": "en", "name": "English (离线)"},
