@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="255" height="60"
+     viewBox="0 -7 624 146" xml:lang="en" role="img" aria-labelledby="badge-title">
+  <title id="badge-title">#1 Repository Of AI Translator · GitHub Topics · Ranked by stars</title>
+  <defs>
+    <linearGradient id="gold-edge" x2=".85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff1ad"/>
+      <stop offset=".48" stop-color="#d49b33"/>
+      <stop offset="1" stop-color="#915919"/>
+    </linearGradient>
+    <linearGradient id="gold-face" x2=".85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff2b0"/>
+      <stop offset=".56" stop-color="#f5ce62"/>
+      <stop offset="1" stop-color="#d78e26"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.2" y="1.2" width="621.6" height="129.6" rx="25"
+        fill="#161B22" stroke="#8957E5" stroke-width="2.4"/>
+  <g aria-hidden="true" transform="translate(38 26)">
+    <path d="M1 6 17 2 32 30 22 43Z" fill="#4B2E89"/>
+    <path d="M47 2 63 6 43 43 32 30Z" fill="#4B2E89"/>
+    <path d="m8 4 4-1 17 30-3 4ZM52 3l4 1-18 33-3-4Z" fill="#A89AEB"/>
+    <rect x="25" y="30" width="14" height="10" rx="4"
+          fill="#F7D674" stroke="#9C661D" stroke-width="1.7"/>
+    <circle cx="32" cy="56" r="24" fill="url(#gold-edge)" stroke="#99611C" stroke-width="1.7"/>
+    <circle cx="32" cy="56" r="19.2" fill="url(#gold-face)" stroke="#FFF0A6" stroke-width="1.05"/>
+    <path d="M19.5 49.5a14.5 14.5 0 0 1 12.1-7.4" fill="none" stroke="#FFF8CF" stroke-width="1.55" stroke-linecap="round"/>
+    <text x="32" y="63.5" fill="#694316" text-anchor="middle" font-family="Arial, Helvetica, sans-serif"
+          font-size="22" font-weight="800">#1</text>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g aria-hidden="true" transform="translate(113 21)" fill="none" stroke="#A38BD8"
+       stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M1 7.5h14l-2-2m2 2-2 2M15 14.5H1l2-2m-2 2 2 2"/>
+    </g>
+    <text x="137" y="36" fill="#A38BD8" font-size="17" font-weight="700" letter-spacing="1.55">
+      GITHUB TOPIC<tspan fill="#E2D4FF" letter-spacing=".2"> · BY STARS</tspan>
+    </text>
+    <text x="112" y="67" fill="#E2D4FF" font-size="27" font-weight="700">Repository Of</text>
+    <text x="112" y="100" fill="#E2D4FF" font-size="30" font-weight="700">AI Translator</text>
+  </g>
+</svg>

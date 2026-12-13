@@ -1,0 +1,64 @@
+name: Community checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: |
+            backend/go.sum
+            examples/quickstart/go.sum
+      - run: npm ci
+      - run: npm run build --workspace web
+      - run: npm test
+      - run: go -C backend test -race ./...
+      - run: go -C examples/quickstart test -race ./...
+      - run: python3 scripts/check-public-content.py
+      - run: node scripts/readme-badges.mjs --check
+      - run: docker compose config --quiet
+      - run: docker compose up --build -d --wait
+      - run: curl --fail http://localhost:8088/health
+      - if: always()
+        run: docker compose down
+
+  ios:
+    name: Build iOS community client
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          xcodebuild -project ios/LunaCommunity.xcodeproj -scheme LunaCommunity
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+  macos:
+    name: Build & test macOS community client
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build --package-path macos
+      - run: swift test --package-path macos --filter 'LunaAudioCoreTests|LunaCommunityMacTests'
+
+  android:
+    name: Build & test Android community client
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug

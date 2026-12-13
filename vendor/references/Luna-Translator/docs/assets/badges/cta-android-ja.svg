@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="122" height="40" viewBox="0 0 122 40" role="img" aria-label="APK を入手 Android 版">
+  <title>APK を入手 Android 版</title>
+  <rect x="0.5" y="0.5" width="121" height="39" rx="8" fill="#1F2328" stroke="#1F2328"/>
+  <g transform="translate(13, 12)" fill="#3DDC84"><path d="M11.6 5.15l1.05-1.82a.36.36 0 1 0-.62-.36l-1.08 1.87a6.1 6.1 0 0 0-5.9 0L3.97 2.97a.36.36 0 1 0-.62.36l1.05 1.82A5.75 5.75 0 0 0 1.5 10.2v.6a.7.7 0 0 0 .7.7h11.6a.7.7 0 0 0 .7-.7v-.6a5.75 5.75 0 0 0-2.9-5.05zM5.6 8.6a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5zm4.8 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5z"/></g>
+  <text x="36" y="15.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans','Apple SD Gothic Neo','Microsoft YaHei','Noto Sans SC',Helvetica,Arial,sans-serif" font-size="9.5" font-weight="500" fill="#D0D7DE">APK を入手</text>
+  <text x="36" y="30" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans','Apple SD Gothic Neo','Microsoft YaHei','Noto Sans SC',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="700" fill="#FFFFFF">Android 版</text>
+</svg>

@@ -1,0 +1,17 @@
+.community-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.app-language-control {
+  max-width: 118px;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: var(--community-fill);
+  color: inherit;
+  font: inherit;
+}

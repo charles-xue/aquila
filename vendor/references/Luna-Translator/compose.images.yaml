@@ -1,0 +1,9 @@
+services:
+  backend:
+    image: ghcr.io/vuilabsai/luna-translator-backend:${LUNA_IMAGE_TAG:-latest}
+    pull_policy: always
+    build: !reset null
+  web:
+    image: ghcr.io/vuilabsai/luna-translator-web:${LUNA_IMAGE_TAG:-latest}
+    pull_policy: always
+    build: !reset null

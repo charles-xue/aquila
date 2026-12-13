@@ -1,0 +1,100 @@
+name: "📊 Model Benchmark / Evaluation Report"
+description: "Compare simultaneous interpreting providers using xCOMET, MetricX-24, and latency metrics on FLEURS, RealSI, CoVoST 2, or real-world audio"
+title: "[Benchmark] "
+labels: ["benchmark"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for sharing a reproducible simultaneous interpreting benchmark!
+        Please review our [Benchmark Framework (`benchmarks/README.md`)](https://github.com/VUILabsAI/Luna-Translator/blob/main/benchmarks/README.md) ([简体中文](https://github.com/VUILabsAI/Luna-Translator/blob/main/benchmarks/README.zh-CN.md)) and [Issue #90](https://github.com/VUILabsAI/Luna-Translator/issues/90).
+        **Leaderboard requirement:** Verified leaderboard entries must upload or link complete **process & result artifacts** (`dataset-manifest.jsonl`, `raw-events.jsonl`, `predictions.jsonl`, and raw `xCOMET` / `MetricX-24` score files).
+        **Security & licensing:** Never paste API keys (`LUNA_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DASHSCOPE_API_KEY`) or private/unlicensed audio.
+
+  - type: dropdown
+    id: dataset
+    attributes:
+      label: Benchmark Track / Dataset
+      description: Which dataset or scenario did you evaluate?
+      options:
+        - "Track 1 — Google FLEURS (multilingual parallel speech)"
+        - "Track 2 — RealSI (3–7 min continuous simultaneous interpreting)"
+        - "Track 3 — CoVoST 2 / MuST-C / CVSS"
+        - "Track 4 — Built-in classroom clip (solutions/classroom/sample-zh.wav)"
+        - "Track 4 — Custom real-world scenario (meeting / lecture / code-switching / hotwords)"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: providers
+    attributes:
+      label: Providers Compared
+      description: Select all simultaneous interpreting providers evaluated in this report.
+      options:
+        - label: "Luna Public API (LUNA_API_KEY)"
+        - label: "OpenAI Realtime API (gpt-realtime)"
+        - label: "Google Gemini Live API (gemini-4-live-translate)"
+        - label: "Alibaba Model Studio Qwen LiveTranslate"
+        - label: "Local / Custom open-source pipeline (Whisper / SenseVoice + LLM + TTS)"
+
+  - type: checkboxes
+    id: scorers
+    attributes:
+      label: Automated Scorers Used
+      description: Select the semantic/latency scorers used for this report.
+      options:
+        - label: "xCOMET (Unbabel/XCOMET-XL or XCOMET-XXL, [0, 1] higher is better)"
+        - label: "MetricX-24 (google/metricx-24-hybrid-*, [0, 25] lower is better)"
+        - label: "StreamLAAL / Average Lagging (long-form simultaneous latency)"
+        - label: "Auxiliary metrics (COMET-22 / chrF++ / BLEU / LLM-Judge / Hotword Hit Rate)"
+
+  - type: input
+    id: language_pairs
+    attributes:
+      label: Language Pair(s) & Subset
+      description: e.g. "zh -> en, en -> zh, zh -> yue (50 FLEURS test clips)" or "RealSI zh2en (Tech + Finance)"
+      placeholder: "zh -> en (FLEURS test, 50 clips)"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Test Environment, Models & Scorer Checkpoints
+      description: Luna release/commit, network region, VAD/hotwords settings, and exact xCOMET / MetricX-24 model IDs.
+      placeholder: "v0.3.3, Singapore, XCOMET-XL + metricx-24-hybrid-xl-v2p6"
+    validations:
+      required: true
+
+  - type: textarea
+    id: artifacts
+    attributes:
+      label: Process & Result Data Artifacts (Required for Leaderboard)
+      description: Link your PR folder under `benchmarks/results/YYYY-MM-DD-<track>-<tag>/` or attach links to `config.json`, `dataset-manifest.jsonl`, `raw-events.jsonl`, `predictions.jsonl`, `scores-xcomet.json`, `scores-metricx24.jsonl`, and `summary.json`.
+      placeholder: |
+        - PR / Artifact folder: https://github.com/VUILabsAI/Luna-Translator/pull/...
+        - Includes: config.json, dataset-manifest.jsonl, raw-events.jsonl, predictions.jsonl, scores-xcomet.json, scores-metricx24.jsonl, summary.json
+    validations:
+      required: true
+
+  - type: textarea
+    id: results_table
+    attributes:
+      label: Quantitative Comparison Table
+      description: Paste measured latency (TTFT / TTFA / StreamLAAL), xCOMET (↑), MetricX-24 (↓), hotword hit rate, and estimated cost per minute.
+      value: |
+        | Provider | Model / Config | TTFT (P50/P90) | TTFA (P50/P90) | xCOMET (↑) | MetricX-24 (↓) | Term Hit | Cost / Min |
+        |---|---|---|---|---|---|---|---|
+        | Luna Public API | `LUNA_API_KEY` | ms | ms | | | % | $ |
+        | OpenAI Realtime | `gpt-realtime` | ms | ms | | | % | $ |
+        | Gemini Live | `gemini-4-live-translate` | ms | ms | | | % | $ |
+    validations:
+      required: true
+
+  - type: textarea
+    id: observations
+    attributes:
+      label: Qualitative Observations & Error-Span Analysis
+      description: Summarize key differences (xCOMET error spans, omissions, hallucinations, caption flicker, TTS naturalness, Cantonese/code-switching handling, long-turn stability).
+    validations:
+      required: true

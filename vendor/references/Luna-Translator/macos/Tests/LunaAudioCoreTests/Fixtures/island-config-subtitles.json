@@ -1,0 +1,25 @@
+{
+  "cmd": "island.config",
+  "visible": true,
+  "clickThrough": false,
+  "fontScale": 1,
+  "display": "bilingual",
+  "surface": "both",
+  "subtitles": {
+    "backdrop": false,
+    "locked": false,
+    "fontScale": 1.2,
+    "alignment": "left",
+    "maxLines": 3,
+    "width": "wide",
+    "backdropOpacity": 0.6,
+    "preferredDisplayId": 69733378,
+    "placement": {
+      "lastDisplayId": 69733378,
+      "positions": [
+        { "displayId": 2, "x": 0.25, "y": 0.5 },
+        { "displayId": 69733378, "x": 0.5, "y": 0.0877 }
+      ]
+    }
+  }
+}

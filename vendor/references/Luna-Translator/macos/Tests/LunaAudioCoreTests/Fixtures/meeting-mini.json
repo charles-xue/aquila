@@ -1,0 +1,8 @@
+{
+  "config": { "enabled": true, "lastDisplayId": 69733378, "positions": [{ "displayId": 69733378, "x": 0.25, "y": 0.75 }] },
+  "moved": { "event": "island.action", "action": "meetingMiniMoved", "displayId": 69733378, "x": 0.25, "y": 0.75 },
+  "snapshot": {
+    "sessionId": "meeting-1", "status": "paused", "elapsedMs": 754000, "display": "translation", "ttsEnabled": false, "rows": [],
+    "kind": "meeting", "microphone": "on", "meetingCode": "016 002 852", "speaking": true
+  }
+}

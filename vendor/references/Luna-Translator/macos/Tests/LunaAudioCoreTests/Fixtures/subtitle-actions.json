@@ -1,0 +1,11 @@
+[
+  { "event": "island.action", "action": "subtitlesClose" },
+  { "event": "island.action", "action": "subtitlesMoved", "displayId": 69733378, "x": 0.5, "y": 0.0877 },
+  { "event": "island.action", "action": "subtitlesPositionReset", "displayId": 69733378, "lastDisplayId": null },
+  { "event": "island.action", "action": "subtitlesPositionReset", "displayId": 2, "lastDisplayId": 2 },
+  { "event": "island.action", "action": "subtitlesFontScaleChanged", "fontScale": 1.3 },
+  { "event": "island.action", "action": "subtitlesBackdropChanged", "backdrop": true },
+  { "event": "island.action", "action": "subtitlesLockChanged", "locked": true },
+  { "event": "island.action", "action": "subtitlesAlignmentChanged", "alignment": "right" },
+  { "event": "island.action", "action": "setDisplay", "display": "translation" }
+]

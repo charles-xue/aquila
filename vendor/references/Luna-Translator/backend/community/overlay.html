@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Luna Translator — OBS Live Caption Overlay</title>
+  <style>
+    :root {
+      --font-size: 34px;
+      --source-size: 22px;
+      --line-gap: 10px;
+      --text-color: #ffffff;
+      --source-color: rgba(226, 232, 240, 0.9);
+      --draft-color: rgba(255, 255, 255, 0.86);
+      --card-bg: rgba(12, 16, 24, 0.76);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.95);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI",
+        "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      color: var(--text-color);
+    }
+
+    body.bg-chroma {
+      background: #00b140;
+    }
+
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 20px 36px 28px;
+      transition: opacity 0.45s ease;
+    }
+
+    body.align-top .stage {
+      justify-content: flex-start;
+      padding: 28px 36px 20px;
+    }
+
+    .stage.faded {
+      opacity: 0;
+    }
+
+    .caption-box {
+      width: 100%;
+      max-width: 1680px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--line-gap);
+      text-align: center;
+    }
+
+    .caption-item {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      align-self: center;
+      max-width: 100%;
+      padding: 10px 22px;
+      border-radius: 14px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      animation: captionIn 0.18s ease-out;
+    }
+
+    body.bg-transparent .caption-item,
+    body.bg-chroma .caption-item {
+      background: transparent;
+      border: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      padding: 4px 12px;
+    }
+
+    body.bg-bar .caption-box {
+      max-width: 100%;
+      background: rgba(10, 14, 22, 0.84);
+      border-top: 1px solid var(--card-border);
+      border-bottom: 1px solid var(--card-border);
+      padding: 14px 32px;
+      border-radius: 10px;
+    }
+
+    body.bg-bar .caption-item {
+      background: transparent;
+      border: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      padding: 2px 0;
+    }
+
+    .caption-item.empty {
+      display: none;
+    }
+
+    .source-line {
+      font-size: var(--source-size);
+      line-height: 1.35;
+      font-weight: 500;
+      color: var(--source-color);
+      text-shadow: var(--shadow);
+      word-break: break-word;
+      margin-bottom: 3px;
+    }
+
+    .translation-line {
+      font-size: var(--font-size);
+      line-height: 1.32;
+      font-weight: 700;
+      color: var(--text-color);
+      text-shadow: var(--shadow);
+      word-break: break-word;
+    }
+
+    .caption-item.draft .translation-line {
+      color: var(--draft-color);
+    }
+
+    .status-pill {
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .status-pill.visible {
+      display: inline-flex;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .status-pill.live .status-dot { background: #22c55e; }
+    .status-pill.reconnecting .status-dot { background: #f59e0b; }
+    .status-pill.error .status-dot { background: #ef4444; }
+
+    @keyframes captionIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="status" class="status-pill" aria-live="polite">
+    <span class="status-dot"></span>
+    <span id="status-text"></span>
+  </div>
+  <main id="stage" class="stage" aria-live="polite" aria-atomic="false">
+    <div id="captions" class="caption-box"></div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const params = new URLSearchParams(window.location.search);
+      const clamp = (val, min, max, fallback) => {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(max, Math.max(min, n));
+      };
+
+      const fontSize = clamp(params.get("fontSize"), 16, 96, 34);
+      const maxLines = Math.round(clamp(params.get("maxLines"), 1, 6, 2));
+      const fadeSec = clamp(params.get("fadeSec"), 0, 300, 18);
+      const showSource = params.get("showSource") !== "0";
+      const bgMode = ["pill", "transparent", "bar", "chroma"].includes(params.get("bg"))
+        ? params.get("bg")
+        : "pill";
+      const align = params.get("align") === "top" ? "top" : "bottom";
+      const alwaysShowStatus = params.get("status") === "1";
+      const demoMode = params.get("demo") === "1";
+      const token = (params.get("token") || "").trim();
+      const lang = (params.get("lang") || "").trim();
+
+      document.documentElement.style.setProperty("--font-size", fontSize + "px");
+      document.documentElement.style.setProperty("--source-size", Math.max(14, Math.round(fontSize * 0.64)) + "px");
+      document.body.classList.add("bg-" + bgMode, "align-" + align);
+
+      const stageEl = document.getElementById("stage");
+      const captionsEl = document.getElementById("captions");
+      const statusEl = document.getElementById("status");
+      const statusTextEl = document.getElementById("status-text");
+
+      function setStatus(state, message, forceVisible) {
+        statusEl.className = "status-pill " + state;
+        statusTextEl.textContent = message;
+        if (forceVisible || alwaysShowStatus) {
+          statusEl.classList.add("visible");
+        }
+      }
+
+      function createStreamState() {
+        return {
+          committed: "",
+          draft: "",
+          items: [] // { id, text }
+        };
+      }
+
+      let sourceState = createStreamState();
+      let translationState = createStreamState();
+      let fadeTimer = null;
+
+      function resetStreams() {
+        sourceState = createStreamState();
+        translationState = createStreamState();
+      }
+
+      function extractTail(fullText, committed) {
+        const clean = (fullText || "").trim();
+        if (!clean) return "";
+        if (committed && clean.startsWith(committed)) {
+          const suffix = clean.slice(committed.length).trim();
+          if (suffix) return suffix;
+        }
+        const lines = clean.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        return lines.length > 0 ? lines[lines.length - 1] : clean;
+      }
+
+      function applyStreamEvent(state, kind, ev) {
+        const segText = (ev.segmentText || "").trim();
+        const text = (ev.text || "").trim();
+        const segId = (ev.segmentId || "").trim();
+
+        if (kind === "delta") {
+          // Tokens carry their own spaces (" everyone,", " "), so append them untrimmed.
+          const delta = ev.text || "";
+          if (!delta) return;
+          state.draft = (state.draft + delta).trimStart();
+          return;
+        }
+
+        if (kind === "update") {
+          state.draft = segText || extractTail(text, state.committed);
+          return;
+        }
+
+        if (kind === "done") {
+          const finalText = segText || extractTail(text, state.committed) || state.draft;
+          if (text) {
+            state.committed = text;
+          }
+          state.draft = "";
+          if (!finalText) return;
+
+          if (segId) {
+            const idx = state.items.findIndex((item) => item.id === segId);
+            if (idx >= 0) {
+              state.items[idx].text = finalText;
+              return;
+            }
+          }
+          state.items.push({ id: segId || ("seg-" + Date.now() + "-" + state.items.length), text: finalText });
+          if (state.items.length > maxLines * 3) {
+            state.items = state.items.slice(-maxLines * 3);
+          }
+        }
+      }
+
+      function visibleEntries(state) {
+        const list = state.items.map((item) => ({ text: item.text, draft: false }));
+        if (state.draft) {
+          list.push({ text: state.draft, draft: true });
+        }
+        return list.slice(-maxLines);
+      }
+
+      function scheduleFade() {
+        stageEl.classList.remove("faded");
+        if (fadeTimer) {
+          clearTimeout(fadeTimer);
+          fadeTimer = null;
+        }
+        if (fadeSec > 0) {
+          fadeTimer = setTimeout(() => {
+            stageEl.classList.add("faded");
+          }, fadeSec * 1000);
+        }
+      }
+
+      function render() {
+        const translations = visibleEntries(translationState);
+        const sources = showSource ? visibleEntries(sourceState) : [];
+        const rowCount = Math.max(translations.length, sources.length);
+
+        captionsEl.replaceChildren();
+        if (rowCount === 0) {
+          return;
+        }
+
+        const startIdx = Math.max(0, rowCount - maxLines);
+        for (let i = startIdx; i < rowCount; i++) {
+          const tIdx = translations.length - (rowCount - i);
+          const sIdx = sources.length - (rowCount - i);
+          const tEntry = tIdx >= 0 ? translations[tIdx] : null;
+          const sEntry = sIdx >= 0 ? sources[sIdx] : null;
+
+          if (!tEntry && !sEntry) continue;
+
+          const item = document.createElement("div");
+          item.className = "caption-item" + ((tEntry && tEntry.draft) || (sEntry && sEntry.draft) ? " draft" : "");
+
+          if (showSource && sEntry && sEntry.text) {
+            const srcEl = document.createElement("div");
+            srcEl.className = "source-line";
+            srcEl.textContent = sEntry.text;
+            item.appendChild(srcEl);
+          }
+
+          if (tEntry && tEntry.text) {
+            const trEl = document.createElement("div");
+            trEl.className = "translation-line";
+            trEl.textContent = tEntry.text;
+            item.appendChild(trEl);
+          }
+
+          captionsEl.appendChild(item);
+        }
+
+        scheduleFade();
+      }
+
+      function handleEvent(ev) {
+        if (!ev || typeof ev.type !== "string") return;
+        switch (ev.type) {
+          case "overlay_connected":
+            setStatus("live", lang ? "OBS Overlay · " + lang.toUpperCase() : "OBS Overlay · Live", false);
+            return;
+          case "session_started":
+            resetStreams();
+            render();
+            return;
+          case "source_delta":
+            applyStreamEvent(sourceState, "delta", ev);
+            render();
+            return;
+          case "source_update":
+            applyStreamEvent(sourceState, "update", ev);
+            render();
+            return;
+          case "source_done":
+            applyStreamEvent(sourceState, "done", ev);
+            render();
+            return;
+          case "translation_delta":
+            applyStreamEvent(translationState, "delta", ev);
+            render();
+            return;
+          case "translation_update":
+            applyStreamEvent(translationState, "update", ev);
+            render();
+            return;
+          case "translation_done":
+            applyStreamEvent(translationState, "done", ev);
+            render();
+            return;
+          case "state":
+            if (ev.state === "finished") {
+              setStatus("live", "Session finished · Waiting", false);
+            }
+            return;
+        }
+      }
+
+      function resolveWebSocketURL() {
+        const custom = (params.get("ws") || "").trim();
+        let target;
+        if (custom) {
+          if (custom.startsWith("ws://") || custom.startsWith("wss://")) {
+            target = new URL(custom);
+          } else if (custom.startsWith("/")) {
+            const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+            target = new URL(proto + "//" + window.location.host + custom);
+          } else {
+            return null;
+          }
+        } else {
+          if (window.location.protocol !== "http:" && window.location.protocol !== "https:") {
+            return null;
+          }
+          const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+          target = new URL(proto + "//" + window.location.host + "/ws/overlay");
+        }
+        if (token && !target.searchParams.has("token")) {
+          target.searchParams.set("token", token);
+        }
+        if (lang && !target.searchParams.has("lang")) {
+          target.searchParams.set("lang", lang);
+        }
+        return target.toString();
+      }
+
+      function runDemoLoop() {
+        setStatus("live", "OBS Overlay · Demo Preview", true);
+        const samples = [
+          {
+            src: "大家好，欢迎来到今天的开源同声传译直播演示。",
+            tr: "Hello everyone, welcome to today's open-source live interpreting stream."
+          },
+          {
+            src: "这个字幕源通过独立 Go 中继进程外运行，不会导致 OBS 崩溃。",
+            tr: "This caption overlay runs out-of-process over the Go relay, so it never crashes OBS."
+          },
+          {
+            src: "你可以在浏览器源地址中自由调整字号、行数与透明背景样式。",
+            tr: "You can customize font size, line count, and background style right in the Browser Source URL."
+          }
+        ];
+
+        let idx = 0;
+        let step = 0;
+        let sourceCommitted = "";
+        let trCommitted = "";
+
+        function tick() {
+          const item = samples[idx % samples.length];
+          const words = item.tr.split(" ");
+          step++;
+          if (step < words.length) {
+            const partialSrc = item.src.slice(0, Math.max(4, Math.ceil((item.src.length * step) / words.length)));
+            const partialTr = words.slice(0, step).join(" ");
+            handleEvent({ type: "source_update", segmentText: partialSrc });
+            handleEvent({ type: "translation_update", segmentText: partialTr });
+            setTimeout(tick, 220);
+            return;
+          }
+          sourceCommitted = sourceCommitted ? sourceCommitted + "\n" + item.src : item.src;
+          trCommitted = trCommitted ? trCommitted + "\n" + item.tr : item.tr;
+          const segId = "demo-" + idx;
+          handleEvent({ type: "source_done", segmentId: segId, segmentText: item.src, text: sourceCommitted });
+          handleEvent({ type: "translation_done", segmentId: segId, segmentText: item.tr, text: trCommitted });
+          idx++;
+          step = 0;
+          setTimeout(tick, 2600);
+        }
+
+        handleEvent({ type: "session_started" });
+        tick();
+      }
+
+      if (demoMode) {
+        runDemoLoop();
+        return;
+      }
+
+      const wsURL = resolveWebSocketURL();
+      if (!wsURL || !new URL(wsURL).searchParams.get("token")) {
+        setStatus("error", "Add ?token=<overlay-token> or ?demo=1", true);
+        return;
+      }
+
+      let attempt = 0;
+      let stopped = false;
+
+      function connect() {
+        if (stopped) return;
+        setStatus("reconnecting", attempt === 0 ? "Connecting to Luna overlay..." : "Reconnecting...", attempt > 0);
+        const ws = new WebSocket(wsURL);
+
+        ws.addEventListener("open", () => {
+          attempt = 0;
+        });
+
+        ws.addEventListener("message", (event) => {
+          try {
+            handleEvent(JSON.parse(event.data));
+          } catch (_) {
+            // Ignore malformed frames
+          }
+        });
+
+        ws.addEventListener("close", (event) => {
+          if (event.code === 4001) {
+            stopped = true;
+            setStatus("error", "Overlay token revoked or rotated", true);
+            return;
+          }
+          attempt++;
+          const delayMs = Math.min(10000, 1000 * Math.pow(2, Math.min(attempt - 1, 4)));
+          setStatus("reconnecting", "Reconnecting in " + Math.round(delayMs / 1000) + "s...", true);
+          setTimeout(connect, delayMs);
+        });
+
+        ws.addEventListener("error", () => {
+          ws.close();
+        });
+      }
+
+      connect();
+    })();
+  </script>
+</body>
+</html>

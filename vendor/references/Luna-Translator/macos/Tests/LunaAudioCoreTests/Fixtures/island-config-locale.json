@@ -1,0 +1,20 @@
+{
+  "cmd": "island.config",
+  "visible": true,
+  "display": "translation",
+  "locale": "ja",
+  "surface": "island",
+  "subtitles": {
+    "backdrop": false,
+    "locked": false,
+    "fontScale": 1,
+    "alignment": "center",
+    "maxLines": 2,
+    "width": "standard",
+    "backdropOpacity": 0.45,
+    "placement": {
+      "lastDisplayId": null,
+      "positions": []
+    }
+  }
+}

@@ -1,0 +1,17 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "💬 GitHub Discussions — Model Benchmarks, Listening Reviews & Q&A"
+    url: https://github.com/VUILabsAI/Luna-Translator/discussions
+    about: Compare real-time interpreting models, share listening impressions, vote in polls, or ask self-hosting questions.
+  - name: "📊 Open Benchmark Framework (FLEURS, RealSI, CoVoST 2 & Custom Sets)"
+    url: https://github.com/VUILabsAI/Luna-Translator/blob/main/benchmarks/README.md
+    about: Standardized metrics (TTFT, TTFA, StreamLAAL, accuracy, hotwords), manifest schema, and community leaderboard.
+  - name: Full-Scenario Simultaneous Interpreting Roadmap
+    url: https://github.com/VUILabsAI/Luna-Translator/blob/main/docs/roadmap.md
+    about: Browse P0/P1/P2 planned scenarios, open help-wanted issues, and shipped milestones.
+  - name: Quickstart & Self-Hosting Guide
+    url: https://github.com/VUILabsAI/Luna-Translator/blob/main/README.md
+    about: Docker Compose setup, BYOK providers (Luna Public API, OpenAI Realtime, Gemini Live), and client docs.
+  - name: Architecture & Streaming Latency Guide
+    url: https://github.com/VUILabsAI/Luna-Translator/blob/main/docs/engineering-streaming.md
+    about: Understand the Go WebSocket relay, event contract, and audio pipeline before opening a PR.

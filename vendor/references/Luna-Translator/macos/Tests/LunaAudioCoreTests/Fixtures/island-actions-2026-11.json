@@ -1,0 +1,9 @@
+[
+  { "event": "island.action", "action": "hide" },
+  { "event": "island.action", "action": "useSubtitles" },
+  { "event": "island.action", "action": "pin" },
+  { "event": "island.action", "action": "unpin" },
+  { "event": "island.action", "action": "islandWidthChanged", "width": "narrow" },
+  { "event": "island.action", "action": "subtitlesOpacityChanged", "opacity": 0.5 },
+  { "event": "island.action", "action": "subtitlesMoveHintSeen" }
+]

@@ -1,0 +1,93 @@
+name: Bug report
+description: Report a reproducible issue in Luna Translator (Web, iOS, macOS, Android, Backend, Docker, or OBS Overlay)
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please include enough details for maintainers or contributors to reproduce it cleanly.
+        **Never paste API keys, deployment passwords, private audio recordings, or third-party user data.**
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected platform / component
+      multiple: true
+      options:
+        - Web client
+        - macOS client (LunaCommunityMac)
+        - iOS client
+        - Android client
+        - Go backend / WebSocket relay
+        - Docker Compose / GHCR images
+        - OBS Browser Source overlay
+        - Documentation / Scripts
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Translation provider
+      options:
+        - Luna Public API
+        - OpenAI Realtime API (BYOK)
+        - Google Gemini Live API (BYOK)
+        - Alibaba Model Studio (DashScope)
+        - Demo mode (DEMO_MODE=true)
+        - Not applicable / Multiple
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version, release tag, or commit SHA
+      placeholder: "e.g. v0.3.1 or git rev-parse --short HEAD"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS, browser, or device environment
+      placeholder: "e.g. macOS 15.3 / Chrome 134 / Docker Desktop 4.38"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start deployment with ...
+        2. Select source/target language ...
+        3. Trigger ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. actual behavior
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or screenshots
+      description: Paste relevant backend/browser/client logs with any tokens or keys removed.
+      render: shell
+
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Public safety check
+      options:
+        - label: I confirm this report contains no API keys, deployment passwords, private recordings, or personal user data.
+          required: true

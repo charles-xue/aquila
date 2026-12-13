@@ -1,0 +1,56 @@
+name: Feature request / Scenario proposal
+description: Suggest a new simultaneous interpreting capability, model provider, or client improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before opening a new request, you can check our [Full-Scenario Simultaneous Interpreting Roadmap](https://github.com/VUILabsAI/Luna-Translator/blob/main/docs/roadmap.md) to see if it is already tracked.
+
+  - type: dropdown
+    id: scenario
+    attributes:
+      label: Interpreting scenario / area
+      options:
+        - Model provider / BYOK / Local offline pipeline
+        - Meetings & bidirectional calls (virtual mic, diarization)
+        - OBS livestreaming & media captions
+        - 1-to-N lectures & conference rooms
+        - Face-to-face mobile interpreting
+        - Subtitle export, glossary & AI meeting notes
+        - Cross-platform desktop/mobile client
+        - Deployment, packaging & developer experience
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or user scenario
+      description: Describe the real-world simultaneous interpreting workflow, audio topology, and pain point.
+      placeholder: "e.g. When streaming bilingual talks in OBS, I need..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Outline the behavior, API/UI surface, or latency expectations you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered or references
+      description: Optional links to related tools, standards, or trade-offs.
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Community contribution
+      options:
+        - label: I would be interested in helping implement or test a PR for this feature.
+          required: false

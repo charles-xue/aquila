@@ -1,0 +1,175 @@
+name: Client release builds
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to build and attach client binaries to (v0.3.0 or later, which contain both clients)'
+        required: true
+        type: string
+      replace:
+        description: 'Replace client assets that already exist on the release (gh --clobber deletes the old asset before uploading the new one)'
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: client-builds-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    name: Validate tag and resolve commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - name: Validate tag, confirm release, resolve commit
+        id: resolve
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]] || { echo "::error::Invalid release tag: $TAG"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null
+          ref="refs/tags/$TAG"
+          refs=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$ref" "$ref^{}")
+          sha=$(printf '%s\n' "$refs" | awk 'NF { if ($2 ~ /\^\{\}$/) peeled=$1; else tag=$1 } END { print peeled ? peeled : tag }')
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::Could not resolve $TAG to a commit"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  android:
+    name: Build Android community APK
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test and assemble debug APK
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Luna-Translator-Community-Android-${TAG}-debug.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+  macos:
+    name: Build macOS community client (universal)
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - name: Test
+        run: swift test --package-path macos --filter 'LunaAudioCoreTests|LunaCommunityMacTests'
+      - name: Build universal release binaries
+        run: swift build --package-path macos -c release --arch arm64 --arch x86_64
+      - name: Verify architectures and package
+        run: |
+          set -euo pipefail
+          export COPYFILE_DISABLE=1
+          bin_path="$(swift build --package-path macos -c release --arch arm64 --arch x86_64 --show-bin-path)"
+          name="Luna-Translator-Community-macOS-${TAG}-universal"
+          stage="dist/${name}"
+          mkdir -p "$stage"
+          for bin in LunaCommunityMac LunaAudioHelper; do
+            archs="$(lipo -archs "${bin_path}/${bin}")"
+            echo "${bin}: ${archs}"
+            [[ " ${archs} " == *" arm64 "* && " ${archs} " == *" x86_64 "* ]] || { echo "::error::${bin} is not universal (${archs})"; exit 1; }
+            cp "${bin_path}/${bin}" "$stage/"
+          done
+          cp LICENSE NOTICE "$stage/"
+          tar -C dist -czf "dist/${name}.tar.gz" "$name"
+          rm -rf "$stage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Upload assets to release
+    needs: [prepare, android, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          path: assets
+      - name: Generate checksums
+        working-directory: assets
+        run: |
+          set -euo pipefail
+          ls -l
+          apk="Luna-Translator-Community-Android-${TAG}-debug.apk"
+          tgz="Luna-Translator-Community-macOS-${TAG}-universal.tar.gz"
+          [[ -f "$apk" && -f "$tgz" ]] || { echo "::error::Expected assets are missing"; exit 1; }
+          [[ "$(find . -maxdepth 1 -type f -name 'Luna-Translator-Community-Android-*-debug.apk' | wc -l)" -eq 1 ]] || { echo "::error::Expected exactly one APK"; exit 1; }
+          [[ "$(find . -maxdepth 1 -type f -name 'Luna-Translator-Community-macOS-*-universal.tar.gz' | wc -l)" -eq 1 ]] || { echo "::error::Expected exactly one macOS archive"; exit 1; }
+          sha256sum -- "$apk" "$tgz" > CLIENT-SHA256SUMS.txt
+          sha256sum --strict -c CLIENT-SHA256SUMS.txt
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          REPLACE: ${{ inputs.replace && 'true' || 'false' }}
+        working-directory: assets
+        run: |
+          set -euo pipefail
+          # Refuse to publish if the tag was moved while the clients were building.
+          ref="refs/tags/$TAG"
+          refs=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$ref" "$ref^{}")
+          current=$(printf '%s\n' "$refs" | awk 'NF { if ($2 ~ /\^\{\}$/) peeled=$1; else tag=$1 } END { print peeled ? peeled : tag }')
+          [[ "$current" == "$SHA" ]] || { echo "::error::$TAG now points to ${current:-nothing}, but the clients were built from $SHA"; exit 1; }
+          args=()
+          if [[ "$REPLACE" == "true" ]]; then args+=(--clobber); fi
+          gh release upload "$TAG" \
+            "Luna-Translator-Community-Android-${TAG}-debug.apk" \
+            "Luna-Translator-Community-macOS-${TAG}-universal.tar.gz" \
+            CLIENT-SHA256SUMS.txt "${args[@]}" --repo "$GITHUB_REPOSITORY"
+      - name: Summary
+        working-directory: assets
+        run: |
+          {
+            echo "### Client builds attached to \`${TAG}\`"
+            echo
+            echo '```'
+            cat CLIENT-SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Luna Translator</string>
+    <string name="fgs_channel_name">Live Interpreting</string>
+    <string name="fgs_notification_title">Luna Translator is listening</string>
+    <string name="fgs_notification_body">Real-time simultaneous interpreting session active</string>
+</resources>
