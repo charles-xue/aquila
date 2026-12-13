@@ -201,6 +201,19 @@ async def get_languages(mode: str = "cloud"):
         return await cloud_translator.get_languages()
 
 
+def _validate_translation_input(text: str, source_lang: str, target_lang: str, mode: str):
+    """Reject inputs that would waste upstream quota or write junk history."""
+    if not text or not text.strip():
+        raise HTTPException(status_code=400, detail="text must not be empty")
+    if len(text) > 5000:
+        raise HTTPException(status_code=400, detail="text too long (max 5000 chars)")
+    if mode not in ("cloud", "offline"):
+        raise HTTPException(status_code=400, detail=f"invalid mode: {mode}")
+    for name, value in (("source_lang", source_lang), ("target_lang", target_lang)):
+        if not value or len(value) > 32:
+            raise HTTPException(status_code=400, detail=f"invalid {name}")
+
+
 @app.post("/translate")
 async def translate_text(request: TranslateRequest):
     """
@@ -212,6 +225,9 @@ async def translate_text(request: TranslateRequest):
         target_lang: Target language code
         mode: "cloud" or "offline"
     """
+    _validate_translation_input(
+        request.text, request.source_lang, request.target_lang, request.mode
+    )
     result = await _translate_with_extras(
         request.text, request.source_lang, request.target_lang, request.mode
     )

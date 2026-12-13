@@ -513,13 +513,21 @@
         const pendingRequests = new Map(); // requestId -> { settled, timer, startTime }
 
         // 抢占请求的处理权：首个到达的响应生效，返回 false 表示应丢弃。
+        // 兜底定时器与两条渲染路径都只调用这里一次；延迟清理避免 Map 无限增长。
         function claimRequest(requestId) {
             if (!requestId) return true; // 无 id 的旧消息保持原行为
             const pending = pendingRequests.get(requestId);
             if (!pending || pending.settled) return false;
             pending.settled = true;
             if (pending.timer) clearTimeout(pending.timer);
+            setTimeout(() => pendingRequests.delete(requestId), 60000);
             return true;
+        }
+
+        // 仅判断请求是否仍未被响应，不抢占。兜底定时器用它来决定是否发 HTTP。
+        function isPending(requestId) {
+            const pending = pendingRequests.get(requestId);
+            return !!pending && !pending.settled;
         }
 
         // Initialize
@@ -787,6 +795,9 @@
                 timer: null,
                 startTime: Date.now()
             });
+            // 兜底清理：即使 WS 与 HTTP 都失败（catch 分支不 claim），
+            // 条目也会在 60s 后被回收，避免 long session 内存泄漏。
+            setTimeout(() => pendingRequests.delete(requestId), 60000);
 
             // Add to chat immediately
             addMessage(text, 'original');
@@ -798,14 +809,17 @@
                     request_id: requestId
                 }));
                 // Give WebSocket 2.5s to respond, otherwise fall back to HTTP.
+                // The timer only decides *whether* to start HTTP; the single
+                // claim that renders the result happens inside translateViaHttp.
                 const timer = setTimeout(() => {
-                    if (claimRequest(requestId)) {
+                    if (isPending(requestId)) {
                         translateViaHttp(text, sourceLang, targetLang, requestId);
                     }
                 }, 2500);
                 pendingRequests.get(requestId).timer = timer;
             } else {
-                claimRequest(requestId);
+                // Socket not usable: claim is done inside translateViaHttp so
+                // there is exactly one claim per request on every path.
                 await translateViaHttp(text, sourceLang, targetLang, requestId);
             }
         }
@@ -997,10 +1011,11 @@
             confWs.onmessage = (e) => {
                 const d = JSON.parse(e.data);
                 if (d.type === 'joined') {
-                    document.getElementById('confMembers').innerHTML = `房间 <b>${d.room}</b> · 你：${d.you.name}`;
+                    document.getElementById('confMembers').innerHTML =
+                        `房间 <b>${escapeHtml(d.room)}</b> · 你：${escapeHtml(d.you && d.you.name)}`;
                 } else if (d.type === 'presence') {
                     document.getElementById('confMembers').innerHTML = '成员：' +
-                        d.members.map(m => `${m.name} (${m.source_lang}→${m.target_lang})`).join(' · ');
+                        d.members.map(m => `${escapeHtml(m.name)} (${escapeHtml(m.source_lang)}→${escapeHtml(m.target_lang)})`).join(' · ');
                 } else if (d.type === 'interpretation') {
                     const line = document.createElement('div');
                     line.className = 'room-line';
